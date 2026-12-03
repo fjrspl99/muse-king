@@ -501,10 +501,14 @@ class DashboardActivity : ComponentActivity() {
                 letterSpacing = 2.sp,
                 color = MuseColors.TextDark,
             )
+            // LIVE pill — biru soft mengikuti warna biru lainnya
+            // (user 4 Des 02:33 WIB, dari screenshot: yang ditunjuk
+            // panah). Dulu krem (GoldSoft) + teks gelap + dot biru;
+            // sekarang biru + teks putih + dot putih.
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(MuseColors.GoldSoft)
+                    .background(MuseColors.Blue)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -512,14 +516,14 @@ class DashboardActivity : ComponentActivity() {
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(MuseColors.Blue),
+                        .background(Color.White),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "${getString(R.string.live_label)} • ${formatClock(now)}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MuseColors.TextDark,
+                    color = Color.White,
                 )
             }
         }
@@ -534,6 +538,14 @@ class DashboardActivity : ComponentActivity() {
                 .clip(RoundedCornerShape(28.dp))
                 .background(MuseColors.Blue),
         ) {
+            // Small white bubble, top-left corner (user 4 Des 02:33 WIB).
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .offset(x = (-20).dp, y = (-20).dp)
+                    .align(Alignment.TopStart)
+                    .background(Color.White, CircleShape),
+            )
             // White circle, top-right (clipped by the card).
             // Was gold; user 4 Des 02:01 WIB: all hero bubbles white.
             Box(
@@ -543,18 +555,17 @@ class DashboardActivity : ComponentActivity() {
                     .align(Alignment.TopEnd)
                     .background(Color.White, CircleShape),
             )
-            // White semicircle, bottom edge. Kept small on purpose
-            // (user feedback 0.1.2): ~38% of the card width so it
-            // never covers the subtitle line.
-            // Was pink; user 4 Des 02:01 WIB: all hero bubbles white.
+            // White semicircle, bottom edge. Smaller again per user
+            // 4 Des 02:33 WIB (was 120x60dp): 84x42dp so it never
+            // covers the subtitle line.
             Box(
                 modifier = Modifier
-                    .size(120.dp, 60.dp)
+                    .size(84.dp, 42.dp)
                     .offset(x = 34.dp)
                     .align(Alignment.BottomCenter)
                     .background(
                         Color.White,
-                        RoundedCornerShape(topStart = 60.dp, topEnd = 60.dp),
+                        RoundedCornerShape(topStart = 42.dp, topEnd = 42.dp),
                     ),
             )
             // Refresh button sitting on the white circle.
@@ -1169,11 +1180,20 @@ class DashboardActivity : ComponentActivity() {
         // tall): pill padding 6->4dp, tab vertical padding 6->4dp,
         // icon 20->18dp, label 10->9sp, button 52->44dp. New pill
         // height: 4 + (4 + 18 + ~11 + 4) + 4 = ~45dp.
+        //
+        // 0.1.3c slimming (user 4 Des 02:33 WIB: bottom navbar lebih
+        // kecil, mirip ukuran tombol "+ Tambah akun"): pill padding
+        // 4->3dp, tab padding 4->3dp, icon 18->16dp, button 44->40dp
+        // (teks 12->11sp, ikon 16->14dp). Pill baru ~37dp vs tombol
+        // 40dp — sejajar. Label dikasih lineHeight == fontSize supaya
+        // kotak teksnya tidak 24sp (default Material 3) — itu yang
+        // bikin ikon kelihatan jauh dari teks; sekarang ikon nempel
+        // ke huruf label.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MuseColors.Cream)
-                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -1181,7 +1201,7 @@ class DashboardActivity : ComponentActivity() {
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
                     .background(MuseColors.Ink)
-                    .padding(4.dp),
+                    .padding(3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 NavTab(
@@ -1221,18 +1241,18 @@ class DashboardActivity : ComponentActivity() {
                     horizontal = 12.dp,
                     vertical = 0.dp,
                 ),
-                modifier = Modifier.height(44.dp),
+                modifier = Modifier.height(40.dp),
             ) {
                 Icon(
                     Icons.Filled.Add,
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(14.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = getString(R.string.add_account),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     maxLines = 1,
                 )
             }
@@ -1253,7 +1273,7 @@ class DashboardActivity : ComponentActivity() {
                 .clip(RoundedCornerShape(50))
                 .then(if (selected) Modifier.background(MuseColors.Cream) else Modifier)
                 .clickable { onClick() }
-                .padding(horizontal = 2.dp, vertical = 4.dp),
+                .padding(horizontal = 2.dp, vertical = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
@@ -1261,7 +1281,7 @@ class DashboardActivity : ComponentActivity() {
                     icon,
                     contentDescription = label,
                     tint = if (selected) MuseColors.TextDark else Color.White,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 // 0.1.3 badge fix. The 0.1.2 badge (14dp circle,
                 // offset (10,-6)dp, 7sp text) rendered its digits at
@@ -1278,20 +1298,14 @@ class DashboardActivity : ComponentActivity() {
                 // centres properly; bigger circle (16dp) and text
                 // (8sp) so it is actually readable.
                 //
-                // 0.1.3b badge fix (user 4 Des 02:07 WIB: the gold
-                // badge COVERS the tab icon). Offset (8,-2)dp put
-                // the badge's left edge at x=8dp on an 18dp icon —
-                // the badge hid the right ~55% of the glyph. Now
-                // offset (14,-6)dp: the badge's left edge sits at
-                // x=14dp, so only the icon's top-right corner
-                // (4dp strip) goes behind it — a proper corner
-                // badge. Badge top is 2dp below the pill's top
-                // edge (pill padding 4dp + tab padding 4dp - 6dp
-                // offset), so it stays fully inside the pill,
-                // never clipped.
+                // 0.1.3c: ikon 16dp (dulu 18dp) + offset badge (12,-5)dp.
+                // Badge 16dp, tepi kiri di x=12dp pada ikon 16dp — cuma
+                // pojok kanan-atas ikon yang tersentuh. Atas badge 1dp
+                // di bawah tepi pill (pill 3dp + tab 3dp - 5dp offset),
+                // tetap utuh di dalam pill.
                 Box(
                     modifier = Modifier
-                        .offset(x = 14.dp, y = (-6).dp)
+                        .offset(x = 12.dp, y = (-5).dp)
                         .size(16.dp)
                         .clip(CircleShape)
                         .background(MuseColors.Gold),
@@ -1306,9 +1320,15 @@ class DashboardActivity : ComponentActivity() {
                     )
                 }
             }
+            // Label: lineHeight == fontSize (0.1.3c, user 4 Des 02:33 WIB:
+            // ikon kelihatan jauh dari teks). Tanpa ini, Text mewarisi
+            // lineHeight default Material 3 (24sp) — kotak teks 24dp
+            // dengan glyph 9sp di tengahnya, jadi ada ~7dp ruang kosong
+            // antara ikon dan huruf. Sekarang ikon nempel ke label.
             Text(
                 text = label,
                 fontSize = 9.sp,
+                lineHeight = 9.sp,
                 maxLines = 1,
                 softWrap = false,
                 color = if (selected) MuseColors.TextDark else Color.White,
