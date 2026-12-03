@@ -729,14 +729,22 @@ open class SessionActivity : ComponentActivity() {
     private fun showBalloonMenu() {
         val popup = PopupMenu(this, balloonView)
         accounts.forEachIndexed { index, account ->
-            val label = if (account.slot == slot) "✓ ${account.name}" else account.name
+            // Current account marker: ➤ (user 4 Des 03:21 WIB — was ✓).
+            val label = if (account.slot == slot) "➤ ${account.name}" else account.name
             popup.menu.add(Menu.NONE, index, Menu.NONE, label)
         }
         if (accounts.isNotEmpty()) {
-            popup.menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, getString(R.string.refresh))
-            popup.menu.add(Menu.NONE, MENU_MAIN, Menu.NONE, "Kembali ke dashboard")
+            // "Menu Utama" (user 4 Des 03:21 WIB — was "Kembali ke dashboard").
+            popup.menu.add(Menu.NONE, MENU_MAIN, Menu.NONE, "Menu Utama")
             popup.menu.add(Menu.NONE, MENU_ADD, Menu.NONE, "＋ Tambah akun")
-            popup.menu.add(Menu.NONE, MENU_DIAG, Menu.NONE, getString(R.string.diag_title))
+            // "Reload" (user 4 Des 03:26 WIB) — was "Muat ulang",
+            // moved to below "Tambah akun".
+            popup.menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, "Reload")
+            // Diagnostik entry REMOVED (user 4 Des 03:21 WIB) — the
+            // WebView now loads fine, so the entry is no longer needed.
+            // showDiagnosticsDialog() is kept below for debugging and
+            // can be re-added to the menu in one line if the WebView
+            // ever goes blank again.
         }
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -752,10 +760,8 @@ open class SessionActivity : ComponentActivity() {
                     goDashboard(true)
                     true
                 }
-                MENU_DIAG -> {
-                    showDiagnosticsDialog()
-                    true
-                }
+                // MENU_DIAG branch removed with the menu entry (user
+                // 4 Des 03:21 WIB); see the note above.
                 else -> {
                     val target = accounts.getOrNull(item.itemId)
                     if (target != null) {

@@ -578,6 +578,18 @@ class DashboardActivity : ComponentActivity() {
                     modifier = Modifier.size(18.dp),
                 )
             }
+            // Thin white divider under the subtitle (user 4 Des 03:15 WIB:
+            // "dibawah king jarbi kasih garis putih tipis kaya digambar").
+            // Spans the content width (20dp margins, aligned with the
+            // logo / text block), near the bottom of the card.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 18.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = 0.7f)),
+            )
             // Logo + texts.
             Row(
                 modifier = Modifier
