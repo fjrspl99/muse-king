@@ -78,7 +78,7 @@ object JsPayloads {
     if (seen[key]) return;
     seen[key] = true;
     try {
-      window.MuseReplyBridge.onReplyDone(text.slice(0, 200));
+      window.MuseReplyBridge.postMessage(text.slice(0, 200));
     } catch (e) { /* bridge unavailable — ignore */ }
   }
 
@@ -107,7 +107,7 @@ object JsPayloads {
     if (m) {
       var pct = parseInt(m[1], 10);
       if (pct >= 0 && pct <= 100) {
-        window.MuseTokenBridge.onTokenPercent(pct);
+        window.MuseTokenBridge.postMessage(String(pct));
       }
     }
   } catch (e) { /* best-effort only */ }
@@ -133,7 +133,7 @@ object JsPayloads {
       reader.onloadend = function () {
         var base64 = (reader.result || '').split(',')[1] || '';
         try {
-          window.MuseDownloadBridge.saveFile(base64, '$safeName', blob.type || 'application/octet-stream');
+          window.MuseDownloadBridge.postMessage(JSON.stringify({ b: base64, n: '$safeName', m: blob.type || 'application/octet-stream' }));
         } catch (e) { /* bridge unavailable */ }
       };
       reader.readAsDataURL(blob);

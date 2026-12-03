@@ -8,7 +8,7 @@ bercampur.
 > Dibuat dari nol (clean-room) sebagai pengganti MuseMultiAccount — bukan
 > fork dan bukan salinan kodenya.
 >
-> Versi saat ini: **0.1.4**.
+> Versi saat ini: **0.1.5**.
 
 ## Fitur
 
@@ -27,7 +27,7 @@ bercampur.
 - **Sesi fullscreen + balloon**: layar sesi adalah WebView fullscreen
   tanpa URL bar. Balloon mengambang (pill gelap foto bulat + nama akun +
   "▾") bisa diseret ke mana saja; tap balloon membuka menu ganti akun
-  (➤ = akun aktif), Menu Utama, ＋ Tambah akun, dan Reload. Posisi
+  (➤ = akun aktif), Menu Utama, ＋ Tambah akun, dan Muat ulang. Posisi
   balloon tersimpan antar sesi.
 - **Notifikasi balasan selesai**: saat Muse selesai menjawab di akun yang
   sedang tidak dibuka, muncul notifikasi per akun (bisa di-mute per akun).
@@ -36,11 +36,10 @@ bercampur.
 - **Download**: lewat DownloadManager dengan cookie sesi; file `blob:`/`data:`
   lewat bridge JS ke aplikasi lalu disimpan ke folder Downloads.
 - **Tab Sesi & Pengaturan**: Sesi = daftar sesi dengan aksi Buka/Tutup;
-  Pengaturan = ganti bahasa aplikasi (Bahasa Indonesia, English, 中文)
+  Pengaturan = ganti bahasa aplikasi (Bahasa Indonesia, English, 中文, 日本語)
   dan info versi. Bottom nav: Akun / Sesi / Pengaturan.
-- **Tiga bahasa**: Bahasa Indonesia, English, 中文 — berlaku ke seluruh
-  aplikasi termasuk menu balloon (kecuali kata "Reload" yang sengaja
-  tetap Inggris di semua bahasa).
+- **Empat bahasa**: Bahasa Indonesia, English, 中文, 日本語 — berlaku ke seluruh
+  aplikasi termasuk menu balloon.
 - **Branding King Jarbi**: logo hero + ikon launcher (tulisan "Muse" +
   "— KING —", tanpa mahkota, latar biru royal).
 
@@ -50,6 +49,15 @@ bercampur.
 - Script yang di-inject ke halaman **hanya** jalan kalau host-nya `muse.ai`.
 - Bridge JS tidak pernah membaca `document.cookie` / `localStorage`.
 - Tanpa cleartext traffic; `PendingIntent.FLAG_IMMUTABLE`.
+- **0.1.5 (hasil pentest WebView)**: balloon sesi menampilkan chip host
+  (muse.ai = biru, host lain = kuning + "⚠") dan semua navigasi keluar
+  muse.ai dilempar ke browser sistem (kecuali redirect chain di load
+  pertama); bridge JS diganti `WebMessageListener` yang terikat asal
+  `https://muse.ai` saja; muse.ai di-certificate-pinning; download
+  menolak non-https dan hanya mengirim cookie ke muse.ai; notifikasi
+  balasan disembunyikan dari lock screen; broadcast tutup-sesi dikunci
+  permission signature; akses `file://` dimatikan; download bridge
+  dibatasi 50 MB.
 - Izin hanya `INTERNET` + `POST_NOTIFICATIONS`
   (+ `WRITE_EXTERNAL_STORAGE` maxSdk 28 untuk download di Android lama).
 

@@ -21,6 +21,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.Menu
 import android.view.MotionEvent
@@ -28,7 +29,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
-import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -52,6 +52,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.lifecycle.lifecycleScope
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.jarbi.musemulti.R
 import com.jarbi.musemulti.data.Account
 import com.jarbi.musemulti.data.AccountStore
@@ -67,6 +71,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -114,6 +119,12 @@ import kotlin.math.abs
  *   they only receive what the page sends (reply snippet, token %, file
  *   bytes). The cookie check below uses android.webkit.CookieManager
  *   from Kotlin, never injected JS.
+ * - 0.1.5 (pentest fixes): the balloon shows a host chip so the user
+ *   always sees where they are; off-site navigations go to the system
+ *   browser (except the first load's redirect chain); the JS bridges
+ *   are WebMessageListeners bound to https://muse.ai by the platform,
+ *   so cross-origin iframes cannot call them; muse.ai is certificate
+ *   pinned (see res/xml/network_security_config.xml).
  */
 open class SessionActivity : ComponentActivity() {
 
@@ -144,6 +155,10 @@ open class SessionActivity : ComponentActivity() {
         private val TEXT_MUTED = 0xFF6E7268.toInt()
         private val PINK_DEEP = 0xFFC25E7A.toInt()
         private val SURFACE_MUTED = 0xFFEFE9D8.toInt()
+        // Host chip in the balloon (0.1.5, HIGH-1): muse.ai in soft
+        // blue, any other host in amber with a "⚠" prefix.
+        private val HOST_OK = 0xFF8FC3E8.toInt()
+        private val HOST_WARN = 0xFFFFB84D.toInt()
 
         private const val MENU_RELOAD = 1001
         private const val MENU_MAIN = 1002
@@ -186,6 +201,7 @@ open class SessionActivity : ComponentActivity() {
     private lateinit var balloonAvatar: ImageView
     private lateinit var balloonInitials: TextView
     private lateinit var balloonName: TextView
+    private lateinit var balloonHost: TextView
 
     private var accountName: String = ""
     private var accounts: List<Account> = emptyList()
@@ -201,7 +217,7 @@ open class SessionActivity : ComponentActivity() {
 
     /** Updated by the WebViewClient; gates ALL script injection. */
     @Volatile
-    private var isMuseAi: Boolean = true
+    private var isMuseAi: Boolean = false
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var heartbeatJob: Job? = null
@@ -267,11 +283,27 @@ open class SessionActivity : ComponentActivity() {
             }
         }
         val filter = IntentFilter(Slots.ACTION_CLOSE_SESSION)
+        // 0.1.5 (LOW-3): the close broadcast is guarded by a signature
+        // permission, so no other app can force-close a session. (Under
+        // the debug key a signature permission is weaker than in a
+        // release build, but the impact here is DoS-only and this still
+        // blocks arbitrary apps.)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(closeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            registerReceiver(
+                closeReceiver,
+                filter,
+                Slots.PERMISSION_CLOSE_SESSION,
+                null,
+                Context.RECEIVER_NOT_EXPORTED,
+            )
         } else {
             @Suppress("DEPRECATION")
-            registerReceiver(closeReceiver, filter)
+            registerReceiver(
+                closeReceiver,
+                filter,
+                Slots.PERMISSION_CLOSE_SESSION,
+                null,
+            )
         }
 
         // -- Classic view hierarchy (reference pattern): WebView first,
@@ -625,6 +657,25 @@ open class SessionActivity : ComponentActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { leftMargin = dp(6) },
         )
+        // 0.1.5 (HIGH-1): host chip — the user always sees which site
+        // the WebView is on, since there is no URL bar. muse.ai shows
+        // in soft blue; any other host shows in amber with a "⚠".
+        balloonHost = TextView(this).apply {
+            textSize = 10f
+            typeface = Typeface.MONOSPACE
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = dp(160)
+            setTextColor(HOST_OK)
+        }
+        pill.addView(
+            balloonHost,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { leftMargin = dp(6) },
+        )
+        refreshHostChip()
         pill.addView(
             TextView(this).apply {
                 text = " ▾"
@@ -636,9 +687,23 @@ open class SessionActivity : ComponentActivity() {
         return pill
     }
 
+    /** Host chip text + colour from the current URL (0.1.5, HIGH-1). */
+    private fun refreshHostChip() {
+        if (!::balloonHost.isInitialized) return
+        val host = try {
+            Uri.parse(currentUrl).host
+        } catch (_: Exception) {
+            null
+        } ?: ""
+        val isMuse = isMuseHost(currentUrl)
+        balloonHost.text = if (isMuse) host else "⚠ $host"
+        balloonHost.setTextColor(if (isMuse) HOST_OK else HOST_WARN)
+    }
+
     /** Avatar photo or initials in the balloon, from current state. */
     private fun refreshBalloon() {
         balloonName.text = accountName
+        refreshHostChip()
         val me = accounts.firstOrNull { it.slot == slot }
         val tint = AccountTints.TINTS[(me?.tint ?: 0) % AccountTints.TINTS.size]
         val bitmap = me?.let { store.loadAvatarBitmap(this, it.avatarPath) }
@@ -742,8 +807,8 @@ open class SessionActivity : ComponentActivity() {
         }
         if (accounts.isNotEmpty()) {
             // Menu items as resources so they follow the app language
-            // (0.1.4). "Reload" stays English even in Indonesian —
-            // the user asked for that word on 4 Des 03:26 WIB.
+            // (0.1.4). "Reload" follows the language too since 0.1.5
+            // (user 4 Des 04:29 WIB, reversing the 03:26 WIB rule).
             popup.menu.add(Menu.NONE, MENU_MAIN, Menu.NONE, getString(R.string.menu_main))
             popup.menu.add(Menu.NONE, MENU_ADD, Menu.NONE, getString(R.string.menu_add))
             popup.menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, getString(R.string.menu_reload))
@@ -825,6 +890,11 @@ open class SessionActivity : ComponentActivity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setSupportMultipleWindows(false)
+            // 0.1.5 (LOW-6): the app never needs file:// or content://
+            // access — leave both off so a stray file:// navigation
+            // cannot load local files into the WebView.
+            allowFileAccess = false
+            allowContentAccess = false
             // Keep the default user agent (sites break when it is spoofed).
         }
         // First-party cookies on (the default); third-party cookies left
@@ -832,15 +902,65 @@ open class SessionActivity : ComponentActivity() {
         // may need them, and the reference renders fine with them on.
         CookieManager.getInstance().setAcceptCookie(true)
 
-        // Bridges: they check isMuseAi before doing anything.
-        wv.addJavascriptInterface(ReplyBridge(), "MuseReplyBridge")
-        wv.addJavascriptInterface(DownloadBridge(), "MuseDownloadBridge")
-        wv.addJavascriptInterface(TokenBridge(), "MuseTokenBridge")
+        // 0.1.5 (MEDIUM-1): the bridges are WebMessageListeners bound
+        // by the platform to https://muse.ai only. With the old
+        // addJavascriptInterface, scripts in ANY frame of a muse.ai
+        // page — including cross-origin iframes — could call the
+        // bridges; now the platform rejects other origins outright.
+        // If the WebView is too old for listeners, the features
+        // degrade gracefully: the JS payloads' try/catch swallows the
+        // missing object. (The isMuseAi check in each handler stays as
+        // defense in depth.)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(
+                wv, "MuseReplyBridge", setOf("https://muse.ai"),
+                object : WebViewCompat.WebMessageListener {
+                    override fun onPostMessage(
+                        view: WebView,
+                        message: WebMessageCompat,
+                        sourceOrigin: Uri,
+                        isMainFrame: Boolean,
+                        replyProxy: JavaScriptReplyProxy,
+                    ) {
+                        onReplyMessage(message.data)
+                    }
+                },
+            )
+            WebViewCompat.addWebMessageListener(
+                wv, "MuseDownloadBridge", setOf("https://muse.ai"),
+                object : WebViewCompat.WebMessageListener {
+                    override fun onPostMessage(
+                        view: WebView,
+                        message: WebMessageCompat,
+                        sourceOrigin: Uri,
+                        isMainFrame: Boolean,
+                        replyProxy: JavaScriptReplyProxy,
+                    ) {
+                        onDownloadMessage(message.data)
+                    }
+                },
+            )
+            WebViewCompat.addWebMessageListener(
+                wv, "MuseTokenBridge", setOf("https://muse.ai"),
+                object : WebViewCompat.WebMessageListener {
+                    override fun onPostMessage(
+                        view: WebView,
+                        message: WebMessageCompat,
+                        sourceOrigin: Uri,
+                        isMainFrame: Boolean,
+                        replyProxy: JavaScriptReplyProxy,
+                    ) {
+                        onTokenMessage(message.data)
+                    }
+                },
+            )
+        }
 
         wv.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 isMuseAi = isMuseHost(url)
                 currentUrl = url
+                refreshHostChip()
                 loadState = getString(R.string.diag_state_loading)
                 loading = true
                 loadProgress = 0
@@ -851,6 +971,7 @@ open class SessionActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 isMuseAi = isMuseHost(url)
                 currentUrl = url
+                refreshHostChip()
                 loadState = getString(R.string.diag_state_done)
                 loading = false
                 loadProgress = 100
@@ -908,12 +1029,19 @@ open class SessionActivity : ComponentActivity() {
             ): Boolean {
                 val url = request.url.toString()
                 if (isMuseHost(url)) return false
-                // Server redirects (the first load's redirect chain) and
-                // non-gesture navigations stay in the WebView: bouncing
-                // them to the system browser leaves the WebView with
-                // nothing loaded. Only a real user tap on an off-site
-                // link opens the system browser.
-                if (request.isRedirect || !request.hasGesture()) return false
+                // 0.1.5 (HIGH-1): off-site navigations leave the WebView.
+                // A fake login page must never render fullscreen here
+                // with no URL bar — it goes to the system browser
+                // instead. Exception: before the first page has finished
+                // loading, the initial load's redirect chain stays in
+                // the WebView — the login/auth flow may pass through
+                // other hosts on first load, and those hosts could not
+                // be verified from the build VM (muse.ai is unreachable
+                // there). The balloon's host chip shows where it is.
+                // If login ever needs an external host AFTER first load,
+                // that host must be whitelisted explicitly — do not
+                // whitelist anything now.
+                if (!hasLoadedPage) return false
                 openInBrowser(url)
                 return true
             }
@@ -1019,13 +1147,23 @@ open class SessionActivity : ComponentActivity() {
         contentDisposition: String?,
         mimeType: String,
     ) {
+        // 0.1.5 (LOW-1): never download over cleartext, and only
+        // forward the session cookie to muse.ai itself — the system
+        // DownloadManager runs outside the app process and is not
+        // covered by the app's usesCleartextTraffic=false.
+        if (!url.startsWith("https://")) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
         try {
             val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
             val request = DownloadManager.Request(Uri.parse(url)).apply {
                 setMimeType(mimeType)
                 addRequestHeader("User-Agent", userAgent)
-                CookieManager.getInstance().getCookie(url)?.let {
-                    addRequestHeader("Cookie", it)
+                if (isMuseHost(url)) {
+                    CookieManager.getInstance().getCookie(url)?.let {
+                        addRequestHeader("Cookie", it)
+                    }
                 }
                 setTitle(name)
                 setNotificationVisibility(
@@ -1057,61 +1195,71 @@ open class SessionActivity : ComponentActivity() {
         }
     }
 
-    // -- JS bridges (host-gated, never read cookies/storage) ---------------
+    // -- Web message listeners (origin-bound, never read cookies/storage) -
 
-    inner class ReplyBridge {
-        @JavascriptInterface
-        fun onReplyDone(snippet: String) {
-            if (!isMuseAi) return
-            val account = store.load(slot) ?: return
-            if (account.muted) return
-            if (anySessionForeground) return // user is watching: no ping
-            lifecycleScope.launch(Dispatchers.IO) {
-                store.addUnread(slot)
-                Handler(Looper.getMainLooper()).post {
-                    Notifier.postReplyDone(
-                        this@SessionActivity,
-                        slot,
-                        account.name,
-                        snippet,
-                    )
-                }
+    /** Reply-finished snippet from the page (WebMessageListener). */
+    private fun onReplyMessage(data: String?) {
+        if (!isMuseAi) return
+        val snippet = data ?: return
+        val account = store.load(slot) ?: return
+        if (account.muted) return
+        if (anySessionForeground) return // user is watching: no ping
+        lifecycleScope.launch(Dispatchers.IO) {
+            store.addUnread(slot)
+            Handler(Looper.getMainLooper()).post {
+                Notifier.postReplyDone(
+                    this@SessionActivity,
+                    slot,
+                    account.name,
+                    snippet,
+                )
             }
         }
     }
 
-    inner class DownloadBridge {
-        @JavascriptInterface
-        fun saveFile(base64: String, fileName: String, mimeType: String) {
-            if (!isMuseAi) return
-            lifecycleScope.launch(Dispatchers.IO) {
-                val ok = writeDownload(base64, fileName, mimeType)
-                Handler(Looper.getMainLooper()).post {
-                    Toast.makeText(
-                        this@SessionActivity,
-                        if (ok) getString(R.string.download_done, fileName)
-                        else getString(R.string.download_failed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
+    /** Blob download from the page: JSON {"b": base64, "n": name, "m": mime}. */
+    private fun onDownloadMessage(data: String?) {
+        if (!isMuseAi) return
+        val json = try {
+            JSONObject(data ?: return)
+        } catch (_: Exception) {
+            return
+        }
+        val base64 = json.optString("b").takeIf { it.isNotEmpty() } ?: return
+        val fileName = json.optString("n").ifBlank { "download" }
+        val mimeType = json.optString("m").ifBlank { "application/octet-stream" }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = writeDownload(base64, fileName, mimeType)
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(
+                    this@SessionActivity,
+                    if (ok) getString(R.string.download_done, fileName)
+                    else getString(R.string.download_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
 
-    inner class TokenBridge {
-        @JavascriptInterface
-        fun onTokenPercent(percent: Int) {
-            if (!isMuseAi) return
-            if (percent !in 0..100) return
-            lifecycleScope.launch(Dispatchers.IO) {
-                store.setTokenPercent(slot, percent)
-            }
+    /** Token usage percent from the page (string, 0..100). */
+    private fun onTokenMessage(data: String?) {
+        if (!isMuseAi) return
+        val percent = data?.toIntOrNull() ?: return
+        if (percent !in 0..100) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            store.setTokenPercent(slot, percent)
         }
     }
 
     private fun writeDownload(base64: String, fileName: String, mimeType: String): Boolean {
+        // 0.1.5 (INFO-2): cap blob downloads at 50 MB so a hostile page
+        // cannot OOM the session process with a giant base64 payload.
+        // Base64 is ~4/3 of the raw size, so 50 MB is ~70M chars
+        // before decoding; the decoded check below is authoritative.
+        if (base64.length > 70_000_000) return false
         return try {
             val bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+            if (bytes.size > 50 * 1024 * 1024) return false
             val safeName = fileName.replace(Regex("[\\\\/:*?\"<>|]"), "_")
                 .ifBlank { "download" }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

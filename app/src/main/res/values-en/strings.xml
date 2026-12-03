@@ -111,6 +111,7 @@
     <string name="token_short">Token %1$d%%</string>
     <string name="opened_count">Opened %1$dx</string>
     <string name="opened_on">muse.ai • Opened %1$s</string>
+    <string name="opened_line">Opened %1$s</string>
     <string name="open">Open</string>
     <string name="close_session">Close</string>
     <string name="session_open_now">Session open</string>

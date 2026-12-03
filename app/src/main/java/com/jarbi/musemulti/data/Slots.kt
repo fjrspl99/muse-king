@@ -60,6 +60,14 @@ object Slots {
     /** Broadcast action that asks a running session to finish itself. */
     const val ACTION_CLOSE_SESSION = "com.jarbi.musemulti.CLOSE_SESSION"
 
+    /**
+     * Signature permission guarding the close-session broadcast
+     * (0.1.5, LOW-3). Only this app (same signing key) may send it,
+     * so no other app can force-close a session. Declared in the
+     * manifest with protectionLevel="signature".
+     */
+    const val PERMISSION_CLOSE_SESSION = "com.jarbi.musemulti.permission.CLOSE_SESSION"
+
     /** Broadcast a close request for one slot. */
     fun closeIntent(context: Context, slot: Int): Intent =
         Intent(ACTION_CLOSE_SESSION).apply {

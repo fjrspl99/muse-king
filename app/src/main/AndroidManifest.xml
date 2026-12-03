@@ -8,6 +8,7 @@
   - Only INTERNET + POST_NOTIFICATIONS (+ legacy storage on API <= 28).
   - Session activities are exported=false and each runs in its own
     process (:acc_01 .. :acc_10) so WebView data directories never mix.
+  - Certificate pinning for muse.ai (0.1.5, network_security_config.xml).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
@@ -17,11 +18,18 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- 0.1.5 (LOW-3): guards the close-session broadcast so only this
+         app (same signing key) can send it. -->
+    <permission
+        android:name="com.jarbi.musemulti.permission.CLOSE_SESSION"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".MuseApp"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/no_backup_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"

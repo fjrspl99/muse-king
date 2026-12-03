@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Certificate pinning for muse.ai (0.1.5, LOW-2).
+  Pins (SPKI SHA-256, base64) — verified 4 Des 2026 from DigiCert's
+  official CA repo (cacerts.digicert.com) and crt.sh records for the
+  current muse.ai leaf certs:
+  - Primary: DigiCert Global G2 TLS RSA SHA256 2020 CA1 (intermediate,
+    valid to 2030-09-23).
+  - Backup: DigiCert Global Root G2 (root, valid to 2038-01-22).
+  The leaf is NOT pinned: it rotates ~every 90 days and several leaf
+  certs exist in parallel. Rotate the pins before 2030-09-23: download
+  the current intermediate from https://cacerts.digicert.com and
+  recompute the SPKI SHA-256, e.g.:
+    openssl x509 -in cert.pem -pubkey -noout |
+      openssl pkey -pubin -outform der |
+      openssl dgst -sha256 -binary | base64
+  NOTE: whether the WebView enforces network-security-config pins is
+  platform behaviour — it could not be verified from the build VM
+  (muse.ai is unreachable there). The config is valid and embedded in
+  the APK; confirm on a device that the app still loads muse.ai and
+  that a MITM with a trusted-but-unpinned CA is rejected.
+-->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="true">muse.ai</domain>
+        <pin-set expiration="2030-09-23">
+            <pin digest="SHA-256">Wec45nQiFwKvHtuHxSAMGkt19k+uPSw9JlEkxhvYPHk=</pin>
+            <pin digest="SHA-256">i7WTqTvh0OioIruIfFR4kMPnBqrS2rdiVPl/s2uC/CY=</pin>
+        </pin-set>
+    </domain-config>
+</network-security-config>

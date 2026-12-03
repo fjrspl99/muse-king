@@ -387,7 +387,13 @@ class DashboardActivity : ComponentActivity() {
                                         startActivity(Slots.openIntent(this@DashboardActivity, account.slot))
                                     },
                                     onClose = {
-                                        sendBroadcast(Slots.closeIntent(this@DashboardActivity, account.slot))
+                                        // 0.1.5 (LOW-3): send with the
+                                        // signature permission so only
+                                        // this app can close a session.
+                                        sendBroadcast(
+                                            Slots.closeIntent(this@DashboardActivity, account.slot),
+                                            Slots.PERMISSION_CLOSE_SESSION,
+                                        )
                                         lifecycleScope.launch(Dispatchers.IO) {
                                             store.update { list ->
                                                 list.map {
@@ -1131,7 +1137,7 @@ class DashboardActivity : ComponentActivity() {
                     color = if (open) MuseColors.PillBlueText else MuseColors.TextMuted,
                 )
                 Text(
-                    text = formatOpenedLine(account.lastOpenedAt),
+                    text = formatOpenedLine(this@DashboardActivity, account.lastOpenedAt),
                     fontSize = 12.sp,
                     color = MuseColors.TextMuted,
                 )

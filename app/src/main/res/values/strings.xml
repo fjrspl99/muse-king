@@ -98,7 +98,7 @@
     <!-- Menu balloon sesi -->
     <string name="menu_main">Menu Utama</string>
     <string name="menu_add">＋ Tambah akun</string>
-    <string name="menu_reload">Reload</string>
+    <string name="menu_reload">Muat ulang</string>
     <!-- Pengaturan -->
     <string name="settings_language">Bahasa</string>
     <string name="settings_language_desc">Bahasa tampilan aplikasi</string>
@@ -111,6 +111,7 @@
     <string name="token_short">Token %1$d%%</string>
     <string name="opened_count">%1$dx dibuka</string>
     <string name="opened_on">muse.ai • Dibuka %1$s</string>
+    <string name="opened_line">Dibuka %1$s</string>
     <string name="open">Buka</string>
     <string name="close_session">Tutup</string>
     <string name="session_open_now">Sesi terbuka</string>

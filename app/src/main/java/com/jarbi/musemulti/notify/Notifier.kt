@@ -48,6 +48,9 @@ object Notifier {
             .setContentTitle(accountName)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            // 0.1.5 (LOW-4): reply snippets must not show on the lock
+            // screen — anyone glancing at the phone could read chat.
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentIntent(pending)
             .setAutoCancel(true)
             .build()

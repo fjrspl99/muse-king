@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MuseKing</string>
+    <string name="dashboard_title">MuseKing</string>
+    <string name="dashboard_subtitle">%1$d個のアカウント</string>
+    <string name="add_account">アカウントを追加</string>
+    <string name="add_account_title">アカウントを追加</string>
+    <string name="account_name_hint">アカウント名（例：仕事用アカウント）</string>
+    <string name="account_name_label">アカウント名</string>
+    <string name="save">保存</string>
+    <string name="cancel">キャンセル</string>
+    <string name="delete">削除</string>
+    <string name="rename">名前を変更</string>
+    <string name="rename_title">アカウント名を変更</string>
+    <string name="delete_title">アカウントを削除しますか？</string>
+    <string name="delete_message">アカウント「%1$s」を削除すると、この端末からログインセッションも削除されます。</string>
+    <string name="mute">通知をミュート</string>
+    <string name="unmute">通知をオンにする</string>
+    <string name="empty_title">アカウントがありません</string>
+    <string name="empty_body">最初のMuseアカウントを追加してください。各アカウントはそれぞれのプロセスでログインするため、セッションが混ざることはありません。</string>
+    <string name="logged_in">ログイン中</string>
+    <string name="logged_out">ログアウト</string>
+    <string name="token_label">トークン %1$d%%</string>
+    <string name="token_unknown">トークン —</string>
+    <string name="last_opened_never">まだ開いていません</string>
+    <string name="last_opened_just_now">たった今</string>
+    <string name="last_opened_minutes">%1$d分前</string>
+    <string name="last_opened_hours">%1$d時間前</string>
+    <string name="last_opened_days">%1$d日前</string>
+    <string name="slots_full">アカウント枠がいっぱいです（最大10件）。</string>
+    <string name="notification_channel_name">Museの返信が完了</string>
+    <string name="notification_channel_desc">いずれかのアカウントでMuseが返信を終えたときに表示されます</string>
+    <string name="reply_done_fallback">Museが返信を終えました</string>
+    <string name="download_done">ダウンロード完了：%1$s</string>
+    <string name="download_failed">ダウンロードに失敗しました</string>
+    <string name="download_started">ダウンロード開始：%1$s</string>
+    <string name="cannot_open_file_picker">ファイル選択を開けません</string>
+    <string name="cannot_download_file">このファイルはアプリからダウンロードできません</string>
+    <string name="storage_permission_denied">ストレージの権限が拒否されました — ダウンロードを中止しました</string>
+    <string name="open_in_browser">ブラウザで開く</string>
+    <string name="refresh">再読み込み</string>
+    <string name="back">戻る</string>
+    <string name="account_options">アカウントのオプション</string>
+    <string name="secure_connection">安全な接続（HTTPS）</string>
+    <string name="insecure_connection">HTTPSではありません — データの入力にご注意ください</string>
+    <string name="notification_permission_title">通知をオンにしますか？</string>
+    <string name="notification_permission_body">開いていないアカウントでMuseが返信を終えたときにお知らせします。</string>
+    <string name="ask_later">あとで</string>
+    <string name="allow">許可</string>
+
+    <!-- Session screen -->
+    <string name="choose_file">ファイルを選択</string>
+    <string name="cannot_open_file">そのファイルを開けません</string>
+    <string name="url_copied">URLをコピーしました</string>
+    <string name="session_loading">muse.aiを読み込み中…</string>
+    <string name="session_error_title">muse.aiを読み込めません</string>
+    <string name="session_error_http">サーバーがHTTP %1$dを返しました — しばらくしてからもう一度お試しください。接続もご確認ください。</string>
+    <string name="session_error_ssl">安全でない接続 — 証明書が無効です。</string>
+    <string name="session_retry">もう一度試す</string>
+
+    <!-- Avatar -->
+    <string name="change_photo">プロフィール写真を変更</string>
+    <string name="remove_photo">写真を削除</string>
+    <string name="photo_saved">プロフィール写真を保存しました</string>
+    <string name="photo_failed">その写真を保存できません</string>
+    <string name="photo_failed_reason">写真を保存できません：%1$s</string>
+    <string name="photo_removed">プロフィール写真を削除しました</string>
+
+    <!-- Diagnostik sesi (menu balloon) -->
+    <string name="diag_title">診断</string>
+    <string name="diag_url">URL</string>
+    <string name="diag_status">ステータス</string>
+    <string name="diag_error">最新のエラー</string>
+    <string name="diag_js">JSチェック</string>
+    <string name="diag_none">—</string>
+    <string name="diag_not_run">未実行</string>
+    <string name="diag_close">閉じる</string>
+    <string name="diag_reload">再読み込み</string>
+    <string name="diag_state_loading">読み込み中</string>
+    <string name="diag_state_done">完了</string>
+    <string name="diag_state_failed">失敗</string>
+
+    <!-- Dashboard (mockup King Jarbi) -->
+    <string name="console_label">MUSEKING • CONSOLE</string>
+    <string name="live_label">LIVE</string>
+    <string name="hero_title">MuseKing</string>
+    <string name="hero_online">Online</string>
+    <string name="hero_subtitle_prefix">Multi-Profile Containers • </string>
+    <string name="hero_subtitle_brand">KINGJARBI</string>
+    <string name="section_accounts">アカウントプロフィール</string>
+    <string name="profiles_count">%1$d/%2$d件のプロフィール</string>
+    <string name="filter_all">すべて</string>
+    <string name="filter_active">アクティブ</string>
+    <string name="filter_new">新規</string>
+    <string name="tab_accounts">アカウント</string>
+    <string name="tab_sessions">セッション</string>
+    <string name="tab_settings">設定</string>
+    <!-- Menu balloon sesi -->
+    <string name="menu_main">メインメニュー</string>
+    <string name="menu_add">＋ アカウントを追加</string>
+    <string name="menu_reload">再読み込み</string>
+    <!-- Pengaturan -->
+    <string name="settings_language">言語</string>
+    <string name="settings_language_desc">アプリの表示言語</string>
+    <string name="settings_about">概要</string>
+    <string name="settings_version">バージョン %1$s</string>
+    <string name="language_changed">言語を変更しました</string>
+    <string name="session_active">アクティブなセッション</string>
+    <string name="not_logged_in">ログインしていません</string>
+    <string name="cookie_saved">Cookieを保存済み</string>
+    <string name="token_short">トークン %1$d%%</string>
+    <string name="opened_count">%1$d回開いた</string>
+    <string name="opened_on">muse.ai • %1$sに開きました</string>
+    <string name="opened_line">%1$sに開きました</string>
+    <string name="open">開く</string>
+    <string name="close_session">閉じる</string>
+    <string name="session_open_now">セッションが開いています</string>
+    <string name="session_closed">セッションが閉じました</string>
+    <string name="sessions_empty">セッションはまだありません。まずアカウントを1つ開いてください。</string>
+    <string name="account_added">アカウント「%1$s」を追加しました</string>
+    <string name="account_deleted">アカウントを削除しました。セッションも削除されました</string>
+    <string name="account_renamed">アカウント名を変更しました</string>
+    <string name="mute_on">このアカウントの通知をミュートしました</string>
+    <string name="mute_off">このアカウントの通知をオンにしました</string>
+    <string name="account_name_empty">アカウント名を入力してください</string>
+</resources>
