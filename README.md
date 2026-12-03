@@ -7,32 +7,42 @@ bercampur.
 
 > Dibuat dari nol (clean-room) sebagai pengganti MuseMultiAccount — bukan
 > fork dan bukan salinan kodenya.
+>
+> Versi saat ini: **0.1.4**.
 
 ## Fitur
 
 - **Dashboard** (Jetpack Compose + Material 3): kartu akun dengan avatar
   foto/inisial, pill status sesi, badge, dan waktu terakhir dibuka.
+  Hero card gradasi biru royal → biru soft dengan garis putih tipis.
 - **Avatar akun**: tiap akun bisa pakai foto profil sendiri (pilih dari
   galeri lewat photo picker, tanpa izin storage; foto disalin ke
   penyimpanan internal, maks 512px). Tanpa foto, tetap tampil inisial.
+  Foto di balloon sesi tampil **bulat penuh**.
 - **Multi-akun**: sampai 10 slot akun. Tambah, ubah nama, hapus. Menghapus
   akun ikut menghapus direktori data WebView-nya (`app_webview_<slot>`) —
   sesi benar-benar logout.
 - **Sesi terisolasi per proses**: tiap akun jalan di proses `:acc_01` …
   `:acc_10` (`WebView.setDataDirectorySuffix()` di `Application.onCreate()`).
 - **Sesi fullscreen + balloon**: layar sesi adalah WebView fullscreen
-  tanpa URL bar. Balloon mengambang (pill gelap nama akun + "▾") bisa
-  diseret ke mana saja; tap balloon membuka menu ganti akun, kembali
-  ke dashboard, dan muat ulang. Posisi balloon tersimpan antar sesi.
+  tanpa URL bar. Balloon mengambang (pill gelap foto bulat + nama akun +
+  "▾") bisa diseret ke mana saja; tap balloon membuka menu ganti akun
+  (➤ = akun aktif), Menu Utama, ＋ Tambah akun, dan Reload. Posisi
+  balloon tersimpan antar sesi.
 - **Notifikasi balasan selesai**: saat Muse selesai menjawab di akun yang
   sedang tidak dibuka, muncul notifikasi per akun (bisa di-mute per akun).
 - **Token meter**: persentase pemakaian token dari panel Settings → General
   (best-effort; kalau tidak bisa dibaca, tampil "—").
 - **Download**: lewat DownloadManager dengan cookie sesi; file `blob:`/`data:`
   lewat bridge JS ke aplikasi lalu disimpan ke folder Downloads.
-- **Tab Monitor & Sesi**: Monitor = ringkasan kesehatan tiap akun (sesi,
-  cookie, terakhir dibuka); Sesi = daftar sesi dengan aksi Buka/Tutup.
-- **Branding King Jarbi**: logo hero + ikon launcher bermahkota emas.
+- **Tab Sesi & Pengaturan**: Sesi = daftar sesi dengan aksi Buka/Tutup;
+  Pengaturan = ganti bahasa aplikasi (Bahasa Indonesia, English, 中文)
+  dan info versi. Bottom nav: Akun / Sesi / Pengaturan.
+- **Tiga bahasa**: Bahasa Indonesia, English, 中文 — berlaku ke seluruh
+  aplikasi termasuk menu balloon (kecuali kata "Reload" yang sengaja
+  tetap Inggris di semua bahasa).
+- **Branding King Jarbi**: logo hero + ikon launcher (tulisan "Muse" +
+  "— KING —", tanpa mahkota, latar biru royal).
 
 ## Keamanan
 
@@ -75,21 +85,27 @@ app/src/main/
   java/com/jarbi/musemulti/
     MuseApp.kt                   # setDataDirectorySuffix per proses
     data/                        # Account + AccountStore (JSON di filesDir)
-    theme/                       # warna + tema Material 3 (krem/teal/emas)
+    i18n/                        # LocaleHelper (ganti bahasa)
+    theme/                       # warna + tema Material 3 (krem/biru/emas)
     ui/                          # DashboardActivity (+ Avatar)
     session/                     # SessionActivity + balloon sesi
     js/                          # payload JS (reply watcher, token meter)
     notify/                      # channel + pengiriman notifikasi
   res/
-    drawable/                    # logo hero (v6), ikon launcher, notifikasi
-    font/                        # Graen Metal (lihat lisensi di bawah)
+    drawable/                    # logo hero (ikon Ayaha), ikon launcher, notifikasi
+    font/                        # Fauna Pro (lihat lisensi di bawah)
     mipmap-*/                    # launcher icon per densitas
+    values/ values-en/ values-zh/ # strings Indonesia / Inggris / Tionghoa
 branding/                        # aset logo sumber (PNG + skrip pembuatnya)
 ```
 
 ## Lisensi font
 
-Font **Graen Metal** oleh Nirmana Visual (1001fonts) di `branding/fonts/` dan
-`app/src/main/res/font/` adalah **FREE for personal use / demo version**.
-Aplikasi ini untuk penggunaan pribadi, jadi lisensi gratisnya cukup. Versi
-lengkap (komersial): <https://www.nirmanavisual.com>.
+- **Fauna Pro** (1001fonts, free for commercial use) di
+  `app/src/main/res/font/fauna_pro_demo_regular.otf` — dipakai untuk
+  subtitle "KINGJARBI" dan subheading "— KING —" di ikon launcher.
+- **Ayaha** (Pedro Teixeira Foundry, via FontSpace) — dipakai hanya untuk
+  me-render kata "Muse" di ikon launcher lewat FontSpace render API;
+  file font-nya **tidak** dibundel di aplikasi (demo/personal-use).
+- **Graen Metal** (Nirmana Visual) sudah **dihapus** dari aplikasi di
+  0.1.3c dan tidak dipakai di mana pun lagi.
