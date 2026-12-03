@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
-"""MuseKing icon v2 — "MUSE" (Courbe Sans) + subheading "KING" (Fauna Pro).
+"""MuseKing icon v2 — "Muse" (Ayaha 2) + subheading "KING" (Fauna Pro) on blue.
 
 Desain FINAL per user 4 Des 01:41 WIB: TANPA mahkota (mahkota dibuang —
 "jelek jangan mahkota"). Di bawah "Muse" ditambahkan kata "KING" dengan
 font Fauna Pro Demo (1001fonts, free for commercial use; file di
 branding/fonts/FaunaProDemo-Regular.otf). "KING" lebih kecil seperti
-subheading, digapit garis horizontal (user 4 Des 01:57 WIB).
+subheading, tapi hurufnya diberi jarak lebar (K—I—N—G) supaya lebar
+totalnya hampir sama dengan "Muse" (1150px).
 
 - Background: royal blue #1D4ED8.
-- Text "Muse": dirender lokal dari font Courbe Sans (Loukas Nicolaou,
-  free for commercial use; file branding/fonts/CourbeSans.ttf).
-  Font ini UPPERCASE-ONLY (76 huruf kapital + angka + tanda baca) —
-  "Muse" dirender jadi "MUSE". Diganti per user 4 Des 02:34 WIB
-  ("ganti muse pake font ini", fontesk.com/courbe-sans-font).
-  Sebelumnya Rahull (4 Des 02:27 WIB), sebelumnya lagi Ayaha 2 via
-  FontSpace render API.
-- "MUSE" ditaruh DI TENGAH (user 4 Des 02:34 WIB: "taro dicenter
-  musenya") — bukan lagi patokan tengah "us" seperti versi script.
-- Text "KING": dirender lokal dari OTF Fauna Pro, digapit garis supaya
-  total lebar = 1150px (sama seperti "Muse").
+- Text "Muse": render Ayaha 2 (Pedro Teixeira Foundry, personal-use demo)
+  via FontSpace render API (rf5) — file font tidak bisa di-download
+  langsung, jadi layer teks adalah render API: branding/ayaha-muse-text.png
+  (copy dari /tmp/muse-ayaha5.png).
+- Text "KING": dirender lokal dari OTF Fauna Pro, huruf digambar satu-satu
+  dengan gap rata supaya total lebar = 1150px.
 
 Outputs:
 - branding/muse-icon-v2.png — 1600x1600 artwork (blue canvas).
@@ -29,11 +25,15 @@ Outputs:
   NOTE: res/drawable/ic_launcher_background.xml must be #1D4ED8 for this
   icon (changed separately).
 """
+import os
+import shutil
+
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 BASE = "/home/hatch/workspace/muse-multi-account"
 BRANDING = BASE + "/branding"
-MUSE_FONT = BRANDING + "/fonts/CourbeSans.ttf"
+TEXT_SRC = "/tmp/muse-ayaha5.png"   # "Muse" — M kapital (user 4 Des 01:23 WIB)
+TEXT_KEEP = BRANDING + "/ayaha-muse-text.png"
 KING_FONT = BRANDING + "/fonts/FaunaProDemo-Regular.otf"
 OUT = BRANDING + "/muse-icon-v2.png"
 
@@ -41,22 +41,17 @@ W = H = 1600
 BLUE = (29, 78, 216)   # #1D4ED8
 WHITE = (255, 255, 255)
 
-# --- "MUSE" text render (Courbe Sans, white on transparent) -----------------
-# Render lokal dari file font. Font ini uppercase-only, jadi "Muse"
-# dirender sebagai "MUSE" (huruf kecil dipetakan ke kapital).
-MUSE_RENDER_SIZE = 700
-MUSE_TEXT = "MUSE"
-_muse_font = ImageFont.truetype(MUSE_FONT, MUSE_RENDER_SIZE)
-_muse_img = Image.new("RGBA", (3600, 1000), (0, 0, 0, 0))
-ImageDraw.Draw(_muse_img).text((0, 0), MUSE_TEXT, font=_muse_font,
-                               fill=WHITE + (255,), anchor="lt")
-_muse_img = _muse_img.crop(_muse_img.split()[3].getbbox())
-text = _muse_img
+# --- "Muse" text render (white on transparent) ------------------------------
+if os.path.exists(TEXT_SRC):
+    shutil.copy(TEXT_SRC, TEXT_KEEP)
+    print("kept text render:", TEXT_KEEP)
+else:
+    print("using kept text render:", TEXT_KEEP, "(tmp gone)")
+text = Image.open(TEXT_KEEP).convert("RGBA")
 tw, th = text.size
 text_w = 1150
 text_h = round(th * text_w / tw)
 text = text.resize((text_w, text_h), Image.LANCZOS)
-print("Muse render size:", tw, th, "->", text_w, text_h)
 
 # --- "KING" subheading (Fauna Pro) + garis di kiri-kanan ---------------------
 # (user 4 Des 01:57 WIB: "kingnya kasih garis gpp deh gak usah spacing
@@ -93,10 +88,17 @@ print("text size:", text_w, text_h, "| KING size:", king_w, king_h,
 # --- canvas -----------------------------------------------------------------
 img = Image.new("RGBA", (W, H), BLUE + (255,))
 
-# --- layout: "MUSE" di tengah kanvas (user 4 Des 02:34 WIB) ----------------
-# Bukan lagi patokan tengah "us" (itu untuk font script) — font display
-# ini ditaruh center biasa.
-text_x = (W - text_w) // 2
+# --- layout: Muse digeser ke kiri supaya tengah "us" di tengah kanvas ------
+# (user 4 Des 01:55 WIB). Diukur dari render teks (1818px lebar):
+# huruf "u" ~840-1020, "s" ~1080-1440 -> tengah "us" di x=1140.
+# Teks diskala ke 1150px -> tengah "us" = 1140*1150/1818 = ~721 dari tepi
+# kiri teks. Supaya titik itu di tengah kanvas (x=800), teks mulai di x=79.
+US_CENTER_RENDER = 1140
+TEXT_RENDER_W = 1818
+us_center_scaled = US_CENTER_RENDER * text_w / TEXT_RENDER_W
+MUSE_X_NUDGE = +100  # koreksi user 4 Des 01:56 + 01:58 WIB: "terlalu ke kiri,
+# ke kanan dikit" lalu "ke kanan dikit lagi" (+50 +50)
+text_x = round(W // 2 - us_center_scaled) + MUSE_X_NUDGE
 gap_y = 80
 block_h = text_h + gap_y + king_h
 y0 = (H - block_h) // 2

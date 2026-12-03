@@ -78,7 +78,7 @@ import com.jarbi.musemulti.R
 import com.jarbi.musemulti.data.Account
 import com.jarbi.musemulti.data.AccountStore
 import com.jarbi.musemulti.data.Slots
-import com.jarbi.musemulti.theme.GraenMetal
+import com.jarbi.musemulti.theme.FaunaPro
 import com.jarbi.musemulti.theme.MuseColors
 import com.jarbi.musemulti.theme.MuseMultiTheme
 import com.jarbi.musemulti.theme.formatClock
@@ -630,7 +630,8 @@ class DashboardActivity : ComponentActivity() {
                     // Subtitle shadow (user feedback 0.1.2 + 4 Des 02:03 WIB):
                     // black shadow so the subtitle stays readable on the
                     // soft-blue hero card. The "KingJarbi" brand text itself
-                    // is NOT changed (gold Graen Metal, per user).
+                    // is NOT changed (gold, Fauna Pro since 4 Des 02:41 WIB
+                    // — was Graen Metal, swapped for the public repo).
                     val subtitleShadow = Shadow(
                         color = Color.Black.copy(alpha = 0.65f),
                         offset = Offset(0f, 2f),
@@ -646,7 +647,7 @@ class DashboardActivity : ComponentActivity() {
                         Text(
                             text = getString(R.string.hero_subtitle_brand),
                             fontSize = 15.sp,
-                            fontFamily = GraenMetal,
+                            fontFamily = FaunaPro,
                             color = MuseColors.Gold,
                             style = TextStyle(shadow = subtitleShadow),
                         )

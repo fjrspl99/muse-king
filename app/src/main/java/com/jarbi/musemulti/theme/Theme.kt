@@ -11,14 +11,17 @@ import androidx.compose.ui.text.font.FontWeight
 import com.jarbi.musemulti.R
 
 /**
- * Graen Metal — the King Jarbi wordmark font (Nirmana Visual, 1001fonts).
- * FREE for personal use / demo version; the full version is commercial
- * (nirmanavisual.com). This app is for personal use, so the free licence
- * covers it. Used only for the "KingJarbi" word in the hero subtitle and
- * the brand line in the empty state — never for body text.
+ * Fauna Pro Demo — the "KingJarbi" wordmark font (1001fonts).
+ * FREE for commercial use. Replaces Graen Metal (Nirmana Visual,
+ * demo/personal-use only) per user 4 Des 02:41 WIB — the Graen Metal
+ * file was the one licence problem blocking a public repo: it was
+ * bundled in the app (res/font/) and used for the "KingJarbi" word.
+ * Fauna Pro is also the font of the "— KING —" subheading in the
+ * launcher icon, so the subtitle now matches the icon. Used only
+ * for the "KingJarbi" word in the hero subtitle — never for body text.
  */
-val GraenMetal: FontFamily = FontFamily(
-    Font(R.font.graen_metal_regular, FontWeight.Normal),
+val FaunaPro: FontFamily = FontFamily(
+    Font(R.font.fauna_pro_demo_regular, FontWeight.Normal),
 )
 
 private val LightScheme = lightColorScheme(
