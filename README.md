@@ -10,6 +10,10 @@ bercampur.
 >
 > Versi saat ini: **0.1.5**.
 
+## Download
+
+APK terbaru: **[MuseKing 0.1.5](https://github.com/fjrspl99/muse-king/releases/download/v0.1.5/MuseKing-0.1.5.apk)** — atau lihat semua rilis di [halaman Releases](https://github.com/fjrspl99/muse-king/releases). APK ini debug-signed; izinkan instalasi dari sumber tidak dikenal saat memasang.
+
 ## Fitur
 
 - **Dashboard** (Jetpack Compose + Material 3): kartu akun dengan avatar
