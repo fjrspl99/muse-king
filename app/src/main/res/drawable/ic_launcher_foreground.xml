@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- King Jarbi v6 wordmark (crown / KING / JARBI) as the adaptive-icon
-     foreground. The PNG is 432x432 (108dp @ xxxhdpi) with the artwork inside
-     the 66dp safe zone on a transparent canvas; the teal background shows
-     through around it. -->
+<!-- "muse" icon v2 (white royal crown, arched with a cross on top,
+     tilted -8° clockwise to follow the Ayaha 2 script slant, above
+     the "us" + white "muse" in Ayaha 2 script) as the adaptive-icon
+     foreground. The PNG is 432x432 (108dp @ xxxhdpi) with the
+     artwork inside the 66dp safe zone on a transparent canvas; the
+     royal blue background shows through around it. -->
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
     android:src="@mipmap/ic_launcher_foreground"
     android:gravity="center" />

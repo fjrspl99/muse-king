@@ -1,12 +1,18 @@
 package com.jarbi.musemulti.session
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
@@ -15,6 +21,10 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.view.Gravity
+import android.view.Menu
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -29,71 +39,27 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.lifecycle.lifecycleScope
 import com.jarbi.musemulti.R
 import com.jarbi.musemulti.data.Account
 import com.jarbi.musemulti.data.AccountStore
+import com.jarbi.musemulti.data.AccountTints
 import com.jarbi.musemulti.data.SessionActivityExtras
 import com.jarbi.musemulti.data.Slots
 import com.jarbi.musemulti.js.JsPayloads
 import com.jarbi.musemulti.notify.Notifier
-import com.jarbi.musemulti.theme.MuseColors
-import com.jarbi.musemulti.theme.MuseMultiTheme
-import com.jarbi.musemulti.ui.AccountAvatar
 import com.jarbi.musemulti.ui.DashboardActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -103,31 +69,42 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Base session activity. One subclass per slot (see SessionSlots.kt);
  * each subclass runs in its own `:acc_XX` process with its own WebView
  * data directory, so sessions never mix.
  *
- * The session screen is a FULLSCREEN WebView — no URL bar. The only
- * chrome is a small floating balloon (see [SessionBalloon]): drag it
- * anywhere, tap it for the account menu (switch account, back to the
- * dashboard, reload). The balloon is the escape hatch, so it stays
- * on top of the loading and error states too.
+ * 0.1.3 RESTRUCTURE — classic Views, not Compose. Why (evidence):
+ * 0.1.2 hosted the WebView in a Compose `AndroidView` and the page
+ * never rendered on the user's POCO F4: pure black screen, no loading
+ * overlay, no error view — yet the page load itself completed (no
+ * error ever fired) and the Compose balloon on top rendered fine.
+ * The WebView configuration (settings, clients, load order, process
+ * suffix) was compared line-by-line with the reference app
+ * (MuseMultiAccount v0.22, MuseActivity.kt) and is effectively
+ * identical — and the reference renders muse.ai normally on the SAME
+ * phone, same GPU, same WebView version. The only remaining
+ * difference was the hosting: Compose `AndroidView` inside a
+ * `Surface`/`Box` (ours) vs a programmatic WebView in a classic
+ * `FrameLayout` with `setContentView` (reference). The phone is in
+ * dark mode, so the opaque Compose surface background (near-black)
+ * is exactly what the user saw. The WebView's rendered output never
+ * composited visibly inside the Compose hierarchy. So the session
+ * screen now follows the reference's proven pattern exactly: a
+ * programmatic WebView in a FrameLayout, loading/error overlays and
+ * the balloon as classic Views added after the WebView (the
+ * reference's switch Button proves classic Views draw over a
+ * WebView in this structure). No Compose is used in this activity
+ * at all. The activity theme is light-only (see Theme.MuseKingSession),
+ * like the reference's light-only theme.
  *
- * WebView failure handling (Bug 1, 0.1.2): the old build showed a
- * silent black screen when muse.ai failed to load. Three things
- * changed: (1) [shouldOverrideUrlLoading] no longer bounces server
- * redirects — muse.ai's first load goes through a redirect chain,
- * and bouncing it to the system browser left the WebView with
- * nothing loaded (black in dark mode); only a real user tap on an
- * off-site link opens the browser now. (2) Main-frame load errors
- * (network, HTTP, SSL) surface as a visible error view with the
- * real error and a Retry button instead of the WebView's blank
- * error page. (3) A loading overlay covers the WebView until the
- * first page finishes, so "not loaded yet" never looks like a
- * black hole.
+ * The session screen is a FULLSCREEN WebView — no URL bar. The only
+ * chrome is a small floating balloon: drag it anywhere, tap it for
+ * the account menu (switch account, back to the dashboard, reload)
+ * and a "Diagnostik" entry that shows the current URL, load state
+ * and a live JS probe, so a future blank screen can be diagnosed
+ * from the user's screenshot instead of guessed at.
  *
  * Security rules enforced here:
  * - Injected JS runs ONLY when the current host is muse.ai
@@ -147,6 +124,43 @@ open class SessionActivity : ComponentActivity() {
         @Volatile
         var anySessionForeground: Boolean = false
             private set
+
+        // Palette (same hex as theme/MuseColors, as classic color ints).
+        // NOTE: 0xFF… literals exceed Int.MAX_VALUE, so they must be
+        // narrowed with .toInt() (a plain `const val` would infer Long
+        // and every setTextColor/setColor call would fail to compile).
+        private val TEAL = 0xFF14685A.toInt()
+        private val INK = 0xFF11181A.toInt()
+        private val CREAM = 0xFFF7F3E8.toInt()
+        private val GOLD = 0xFFF2C230.toInt()
+        private val TEXT_DARK = 0xFF1A1E1D.toInt()
+        private val TEXT_MUTED = 0xFF6E7268.toInt()
+        private val PINK_DEEP = 0xFFC25E7A.toInt()
+        private val SURFACE_MUTED = 0xFFEFE9D8.toInt()
+
+        private const val MENU_RELOAD = 1001
+        private const val MENU_MAIN = 1002
+        private const val MENU_ADD = 1003
+        private const val MENU_DIAG = 1004
+
+        private const val PREFS_BALLOON = "balloon_pos"
+        private const val KEY_POS_X_FRAC = "x_frac"
+        private const val KEY_POS_Y_FRAC = "y_frac"
+
+        /**
+         * Live JS probe (see [runJsProbe]): asks the page itself whether
+         * its JavaScript ran — readyState, whether the Next.js root
+         * exists, and the first visible text. If this returns a value,
+         * JS is running; if the page stays black while the probe works,
+         * the problem is rendering, not JS.
+         */
+        private const val JS_PROBE = "(function(){try{var r=document.readyState;" +
+            "var n=document.getElementById('__next');" +
+            "var b=(document.body&&document.body.innerText)?" +
+            "document.body.innerText.slice(0,100):'';" +
+            "return 'readyState='+r+' | __next='+(n?('ada ('+n.children.length+' anak)')" +
+            ":'tidak ada')+' | teks='+JSON.stringify(b);}catch(e)" +
+            "{return 'probe gagal: '+e;}})()"
     }
 
     protected val slot: Int by lazy {
@@ -155,13 +169,28 @@ open class SessionActivity : ComponentActivity() {
     }
 
     private lateinit var store: AccountStore
+    private lateinit var rootLayout: FrameLayout
     private var webView: WebView? = null
-    private var accountName by mutableStateOf("")
-    private var accounts by mutableStateOf<List<Account>>(emptyList())
-    private var loadProgress by mutableStateOf(0)
-    private var loading by mutableStateOf(true)
-    private var hasLoadedPage by mutableStateOf(false)
-    private var loadError by mutableStateOf<String?>(null)
+    private lateinit var loadingView: View
+    private lateinit var progressBar: ProgressBar
+    private lateinit var errorView: View
+    private lateinit var errorTextView: TextView
+    private lateinit var balloonView: LinearLayout
+    private lateinit var balloonAvatar: ImageView
+    private lateinit var balloonInitials: TextView
+    private lateinit var balloonName: TextView
+
+    private var accountName: String = ""
+    private var accounts: List<Account> = emptyList()
+
+    // Load diagnostics (shown in the balloon menu's Diagnostik dialog).
+    private var currentUrl: String = MUSE_URL
+    private var loadState: String = ""
+    private var lastError: String? = null
+    private var jsProbe: String? = null
+    private var hasLoadedPage = false
+    private var loading = true
+    private var loadProgress = 0
 
     /** Updated by the WebViewClient; gates ALL script injection. */
     @Volatile
@@ -170,6 +199,13 @@ open class SessionActivity : ComponentActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var heartbeatJob: Job? = null
     private var closeReceiver: BroadcastReceiver? = null
+
+    /** Balloon drag state (reference technique: touch slop decides tap vs drag). */
+    private var dragDownRawX = 0f
+    private var dragDownRawY = 0f
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var dragMoved = false
 
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -190,9 +226,12 @@ open class SessionActivity : ComponentActivity() {
         callback.onReceiveValue(uris.toTypedArray())
     }
 
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        loadState = getString(R.string.diag_state_loading)
         store = AccountStore(this)
         refreshAccountState()
         Notifier.ensureChannel(this)
@@ -228,133 +267,84 @@ open class SessionActivity : ComponentActivity() {
             registerReceiver(closeReceiver, filter)
         }
 
-        setContent {
-            MuseMultiTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        // Fullscreen WebView — the whole screen.
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { ctx -> createWebView(ctx) },
-                            onRelease = { wv ->
-                                // Only destroy when the activity is really
-                                // finishing; config changes reuse the view.
-                                if (isFinishing) {
-                                    wv.stopLoading()
-                                    wv.destroy()
-                                    webView = null
-                                }
-                            },
-                        )
-                        // Thin progress bar for later full navigations
-                        // (after the first page has loaded).
-                        if (loading && hasLoadedPage && loadError == null) {
-                            LinearProgressIndicator(
-                                progress = { (loadProgress / 100f).coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .align(Alignment.TopCenter),
-                                color = MuseColors.Teal,
-                                trackColor = MuseColors.SurfaceMuted,
-                            )
-                        }
-                        // First load: a real loading state, not a void.
-                        if (loading && !hasLoadedPage && loadError == null) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.background),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    CircularProgressIndicator(color = MuseColors.Teal)
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = getString(R.string.session_loading),
-                                        fontSize = 14.sp,
-                                        color = MuseColors.TextMuted,
-                                    )
-                                }
-                            }
-                        }
-                        // Load failure: show what happened + Retry.
-                        loadError?.let { error ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.background),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Icon(
-                                        Icons.Filled.WarningAmber,
-                                        contentDescription = null,
-                                        tint = MuseColors.PinkDeep,
-                                        modifier = Modifier.size(48.dp),
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = getString(R.string.session_error_title),
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MuseColors.TextDark,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = error,
-                                        fontSize = 14.sp,
-                                        color = MuseColors.TextMuted,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Button(
-                                        onClick = { retryLoad() },
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MuseColors.Teal,
-                                            contentColor = Color.White,
-                                        ),
-                                        shape = RoundedCornerShape(50),
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Refresh,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(text = getString(R.string.session_retry))
-                                    }
-                                }
-                            }
-                        }
-                        // The balloon floats above everything — it is
-                        // the only way back, so it never hides.
-                        SessionBalloon(
-                            accountName = accountName,
-                            store = store,
-                            accounts = accounts,
-                            currentSlot = slot,
-                            onSwitchAccount = { target -> switchAccount(target) },
-                            onGoDashboard = { openAdd -> goDashboard(openAdd) },
-                            onReload = { retryLoad() },
-                        )
-                    }
-                }
-            }
+        // -- Classic view hierarchy (reference pattern): WebView first,
+        //    overlays and balloon after it, so they draw on top. --------
+        rootLayout = FrameLayout(this)
+
+        val wv = createWebView(this)
+        webView = wv
+        rootLayout.addView(
+            wv,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = ColorStateList.valueOf(TEAL)
+            progressBackgroundTintList = ColorStateList.valueOf(SURFACE_MUTED)
+            visibility = View.GONE
+        }
+        rootLayout.addView(
+            progressBar,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(3),
+            ).apply { gravity = Gravity.TOP },
+        )
+
+        loadingView = buildLoadingView()
+        rootLayout.addView(
+            loadingView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        errorView = buildErrorView()
+        rootLayout.addView(
+            errorView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+
+        balloonView = buildBalloon()
+        val margin = dp(16)
+        rootLayout.addView(
+            balloonView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                setMargins(margin, margin, margin, margin)
+            },
+        )
+
+        setContentView(rootLayout)
+        // Restore the balloon's last dragged position (if any); the
+        // default (top-right) is what the layout params already give.
+        rootLayout.post { restoreBalloonPosition() }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Rotation changes the screen size — re-apply the saved
+        // position (stored as fractions, so it stays proportional).
+        if (::rootLayout.isInitialized) {
+            rootLayout.post { restoreBalloonPosition() }
         }
     }
 
     override fun onResume() {
         super.onResume()
         anySessionForeground = true
-        webView?.onResume()
         refreshAccountState()
         heartbeatJob = lifecycleScope.launch {
             while (true) {
@@ -367,9 +357,11 @@ open class SessionActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         anySessionForeground = false
-        webView?.onPause()
         heartbeatJob?.cancel()
         lifecycleScope.launch(Dispatchers.IO) { refreshCookieFlag() }
+        // Flush cookies like the reference does when leaving a session,
+        // so the login survives if the process is killed.
+        CookieManager.getInstance().flush()
     }
 
     override fun onDestroy() {
@@ -386,6 +378,11 @@ open class SessionActivity : ComponentActivity() {
                 } catch (_: Exception) {
                 }
             }.start()
+            webView?.let {
+                rootLayout.removeView(it)
+                it.destroy()
+                webView = null
+            }
         }
         super.onDestroy()
     }
@@ -398,13 +395,16 @@ open class SessionActivity : ComponentActivity() {
             withContext(Dispatchers.Main) {
                 accounts = all
                 accountName = me?.name ?: "Muse $slot"
+                refreshBalloon()
             }
         }
     }
 
     private fun retryLoad() {
-        loadError = null
+        lastError = null
         loading = true
+        loadState = getString(R.string.diag_state_loading)
+        showLoading()
         // Fresh navigation, not reload(): if the first load never got
         // anywhere, reload() would just re-request about:blank.
         webView?.loadUrl(MUSE_URL)
@@ -429,15 +429,374 @@ open class SessionActivity : ComponentActivity() {
         finish()
     }
 
+    // -- Classic overlay views -------------------------------------------
+
+    /** Full-screen loading state: white background, spinner + text. */
+    private fun buildLoadingView(): View {
+        val box = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        val spinner = ProgressBar(this).apply {
+            indeterminateTintList = ColorStateList.valueOf(TEAL)
+        }
+        val text = TextView(this).apply {
+            setText(R.string.session_loading)
+            textSize = 14f
+            setTextColor(TEXT_MUTED)
+            gravity = Gravity.CENTER
+        }
+        col.addView(spinner, LinearLayout.LayoutParams(dp(48), dp(48)))
+        col.addView(
+            text,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) },
+        )
+        box.addView(
+            col,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { gravity = Gravity.CENTER },
+        )
+        return box
+    }
+
+    /** Full-screen load failure: what happened + Retry. */
+    private fun buildErrorView(): View {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            visibility = View.GONE
+        }
+        val icon = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_dialog_alert)
+            setColorFilter(PINK_DEEP)
+        }
+        val title = TextView(this).apply {
+            setText(R.string.session_error_title)
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(TEXT_DARK)
+            gravity = Gravity.CENTER
+        }
+        errorTextView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(TEXT_MUTED)
+            gravity = Gravity.CENTER
+        }
+        val retry = Button(this).apply {
+            setText(R.string.session_retry)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                setColor(TEAL)
+                cornerRadius = dp(25).toFloat()
+            }
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+            setOnClickListener { retryLoad() }
+        }
+        col.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+        col.addView(
+            title,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(12) },
+        )
+        col.addView(
+            errorTextView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) },
+        )
+        col.addView(
+            retry,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(16) },
+        )
+        return col
+    }
+
+    private fun showLoading() {
+        loadingView.visibility = View.VISIBLE
+        errorView.visibility = View.GONE
+        progressBar.visibility = View.GONE
+    }
+
+    private fun showError(message: String) {
+        loadingView.visibility = View.GONE
+        errorTextView.text = message
+        errorView.visibility = View.VISIBLE
+        progressBar.visibility = View.GONE
+    }
+
+    private fun hideOverlays() {
+        loadingView.visibility = View.GONE
+        errorView.visibility = View.GONE
+        updateProgressBar()
+    }
+
+    /** Thin progress bar only for later full navigations. */
+    private fun updateProgressBar() {
+        if (loading && hasLoadedPage && lastError == null) {
+            progressBar.visibility = View.VISIBLE
+            progressBar.progress = loadProgress
+        } else {
+            progressBar.visibility = View.GONE
+        }
+    }
+
+    // -- Balloon (classic View, reference technique) ----------------------
+
+    /**
+     * Dark pill with the account avatar + name + "▾", top-right by
+     * default. Same idea as the reference app's switch pill: tap opens
+     * the account menu, drag moves it. Drag vs tap follows the
+     * reference exactly — a press that moves past the system touch
+     * slop is a drag, anything less is a tap. The position is stored
+     * as a fraction of the screen size, so it survives reopening the
+     * session and rotation.
+     */
+    private fun buildBalloon(): LinearLayout {
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                // Ink at 92% alpha, like the reference's pill.
+                setColor(Color.parseColor("#EB11181A"))
+                cornerRadius = dp(24).toFloat()
+            }
+            elevation = dp(6).toFloat()
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnTouchListener { v, event -> onBalloonTouch(v, event) }
+        }
+
+        // Avatar: custom photo when set, else the account initials.
+        val avatarBox = FrameLayout(this)
+        balloonAvatar = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+        }
+        balloonInitials = TextView(this).apply {
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = 10f
+        }
+        avatarBox.addView(
+            balloonAvatar,
+            FrameLayout.LayoutParams(dp(24), dp(24)),
+        )
+        avatarBox.addView(
+            balloonInitials,
+            FrameLayout.LayoutParams(dp(24), dp(24)),
+        )
+        pill.addView(avatarBox)
+
+        balloonName = TextView(this).apply {
+            text = accountName
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            maxLines = 1
+        }
+        pill.addView(
+            balloonName,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { leftMargin = dp(6) },
+        )
+        pill.addView(
+            TextView(this).apply {
+                text = " ▾"
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            },
+        )
+        return pill
+    }
+
+    /** Avatar photo or initials in the balloon, from current state. */
+    private fun refreshBalloon() {
+        balloonName.text = accountName
+        val me = accounts.firstOrNull { it.slot == slot }
+        val tint = AccountTints.TINTS[(me?.tint ?: 0) % AccountTints.TINTS.size]
+        val bitmap = me?.let { store.loadAvatarBitmap(this, it.avatarPath) }
+        if (bitmap != null) {
+            val drawable = RoundedBitmapDrawableFactory.create(resources, bitmap)
+            drawable.cornerRadius = dp(12).toFloat()
+            balloonAvatar.setImageDrawable(drawable)
+            balloonAvatar.visibility = View.VISIBLE
+            balloonInitials.visibility = View.GONE
+        } else {
+            balloonAvatar.visibility = View.GONE
+            balloonInitials.visibility = View.VISIBLE
+            balloonInitials.text = me?.initials ?: "?"
+            balloonInitials.background = GradientDrawable().apply {
+                setColor(tint.background.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+            balloonInitials.setTextColor(tint.foreground.toInt())
+        }
+    }
+
+    private fun onBalloonTouch(v: View, event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragDownRawX = event.rawX
+                dragDownRawY = event.rawY
+                dragStartX = v.x
+                dragStartY = v.y
+                dragMoved = false
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - dragDownRawX
+                val dy = event.rawY - dragDownRawY
+                val slop = ViewConfiguration.get(this).scaledTouchSlop
+                if (!dragMoved && (abs(dx) > slop || abs(dy) > slop)) {
+                    dragMoved = true
+                }
+                if (dragMoved) {
+                    val parent = v.parent as View
+                    val maxX = (parent.width - v.width).toFloat().coerceAtLeast(0f)
+                    val maxY = (parent.height - v.height).toFloat().coerceAtLeast(0f)
+                    v.x = (dragStartX + dx).coerceIn(0f, maxX)
+                    v.y = (dragStartY + dy).coerceIn(0f, maxY)
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!dragMoved) {
+                    showBalloonMenu()
+                } else {
+                    saveBalloonPosition()
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> return true
+            else -> return false
+        }
+    }
+
+    private fun saveBalloonPosition() {
+        if (!::rootLayout.isInitialized || !::balloonView.isInitialized) return
+        val w = rootLayout.width
+        val h = rootLayout.height
+        if (w <= 0 || h <= 0) return
+        getSharedPreferences(PREFS_BALLOON, Context.MODE_PRIVATE).edit()
+            .putFloat(KEY_POS_X_FRAC, balloonView.x / w)
+            .putFloat(KEY_POS_Y_FRAC, balloonView.y / h)
+            .apply()
+    }
+
+    private fun restoreBalloonPosition() {
+        if (!::rootLayout.isInitialized || !::balloonView.isInitialized) return
+        val w = rootLayout.width
+        val h = rootLayout.height
+        if (w <= 0 || h <= 0) return
+        val prefs = getSharedPreferences(PREFS_BALLOON, Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_POS_X_FRAC)) return
+        val fx = prefs.getFloat(KEY_POS_X_FRAC, 1f).coerceIn(0f, 1f)
+        val fy = prefs.getFloat(KEY_POS_Y_FRAC, 0f).coerceIn(0f, 1f)
+        val maxX = (w - balloonView.width).toFloat().coerceAtLeast(0f)
+        val maxY = (h - balloonView.height).toFloat().coerceAtLeast(0f)
+        balloonView.x = (fx * w).coerceIn(0f, maxX)
+        balloonView.y = (fy * h).coerceIn(0f, maxY)
+    }
+
+    private fun showBalloonMenu() {
+        val popup = PopupMenu(this, balloonView)
+        accounts.forEachIndexed { index, account ->
+            val label = if (account.slot == slot) "✓ ${account.name}" else account.name
+            popup.menu.add(Menu.NONE, index, Menu.NONE, label)
+        }
+        if (accounts.isNotEmpty()) {
+            popup.menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, getString(R.string.refresh))
+            popup.menu.add(Menu.NONE, MENU_MAIN, Menu.NONE, "Kembali ke dashboard")
+            popup.menu.add(Menu.NONE, MENU_ADD, Menu.NONE, "＋ Tambah akun")
+            popup.menu.add(Menu.NONE, MENU_DIAG, Menu.NONE, getString(R.string.diag_title))
+        }
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_RELOAD -> {
+                    retryLoad()
+                    true
+                }
+                MENU_MAIN -> {
+                    goDashboard(false)
+                    true
+                }
+                MENU_ADD -> {
+                    goDashboard(true)
+                    true
+                }
+                MENU_DIAG -> {
+                    showDiagnosticsDialog()
+                    true
+                }
+                else -> {
+                    val target = accounts.getOrNull(item.itemId)
+                    if (target != null) {
+                        switchAccount(target.slot)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+        }
+        popup.show()
+    }
+
+    /** Diagnostics dialog: URL + load state + last error + JS probe. */
+    private fun showDiagnosticsDialog() {
+        val message = StringBuilder()
+            .append(getString(R.string.diag_url)).append(": ").append(currentUrl).append("\n")
+            .append(getString(R.string.diag_status)).append(": ").append(loadState).append("\n")
+            .append(getString(R.string.diag_error)).append(": ")
+            .append(lastError ?: getString(R.string.diag_none)).append("\n")
+            .append(getString(R.string.diag_js)).append(": ")
+            .append(jsProbe ?: getString(R.string.diag_not_run))
+            .toString()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.diag_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.diag_close, null)
+            .setNeutralButton(R.string.diag_reload) { _, _ -> retryLoad() }
+            .show()
+    }
+
+    /** Ask the page itself whether its JS ran (see JS_PROBE). */
+    private fun runJsProbe() {
+        val wv = webView ?: return
+        wv.evaluateJavascript(JS_PROBE) { result ->
+            jsProbe = result
+                ?.trim()
+                ?.removeSurrounding("\"")
+                ?.replace("\\\"", "\"")
+        }
+    }
+
     // -- WebView -----------------------------------------------------------
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(context: Context): WebView {
         val wv = WebView(context)
         webView = wv
-        // White base so an unloaded WebView never reads as a black hole
-        // (in dark mode an empty WebView paints black).
-        wv.setBackgroundColor(android.graphics.Color.WHITE)
         wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -447,8 +806,10 @@ open class SessionActivity : ComponentActivity() {
             setSupportMultipleWindows(false)
             // Keep the default user agent (sites break when it is spoofed).
         }
+        // First-party cookies on (the default); third-party cookies left
+        // at the default too, like the reference — muse.ai's auth flow
+        // may need them, and the reference renders fine with them on.
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, false)
 
         // Bridges: they check isMuseAi before doing anything.
         wv.addJavascriptInterface(ReplyBridge(), "MuseReplyBridge")
@@ -458,16 +819,23 @@ open class SessionActivity : ComponentActivity() {
         wv.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 isMuseAi = isMuseHost(url)
+                currentUrl = url
+                loadState = getString(R.string.diag_state_loading)
                 loading = true
                 loadProgress = 0
-                loadError = null
+                lastError = null
+                showLoading()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 isMuseAi = isMuseHost(url)
+                currentUrl = url
+                loadState = getString(R.string.diag_state_done)
                 loading = false
                 loadProgress = 100
                 hasLoadedPage = true
+                hideOverlays()
+                runJsProbe()
                 if (isMuseAi) {
                     view.evaluateJavascript(JsPayloads.REPLY_WATCHER, null)
                     view.evaluateJavascript(JsPayloads.TOKEN_METER, null)
@@ -481,7 +849,9 @@ open class SessionActivity : ComponentActivity() {
             ) {
                 if (!request.isForMainFrame) return
                 loading = false
-                loadError = "${error.description} (${error.errorCode})"
+                loadState = getString(R.string.diag_state_failed)
+                lastError = "${error.description} (${error.errorCode})"
+                showError(lastError!!)
             }
 
             override fun onReceivedHttpError(
@@ -491,10 +861,12 @@ open class SessionActivity : ComponentActivity() {
             ) {
                 if (!request.isForMainFrame) return
                 loading = false
-                loadError = getString(
+                loadState = getString(R.string.diag_state_failed)
+                lastError = getString(
                     R.string.session_error_http,
                     errorResponse.statusCode,
                 )
+                showError(lastError!!)
             }
 
             override fun onReceivedSslError(
@@ -504,7 +876,9 @@ open class SessionActivity : ComponentActivity() {
             ) {
                 handler.cancel()
                 loading = false
-                loadError = getString(R.string.session_error_ssl)
+                loadState = getString(R.string.diag_state_failed)
+                lastError = getString(R.string.session_error_ssl)
+                showError(lastError!!)
             }
 
             override fun shouldOverrideUrlLoading(
@@ -528,6 +902,7 @@ open class SessionActivity : ComponentActivity() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 loadProgress = newProgress
                 loading = newProgress < 100
+                updateProgressBar()
             }
 
             override fun onShowFileChooser(
@@ -746,194 +1121,6 @@ open class SessionActivity : ComponentActivity() {
             }
         } catch (_: Exception) {
             false
-        }
-    }
-}
-
-/**
- * Floating session balloon. Same idea as the reference app's switch
- * pill (dark pill with the account name + "▾", top-right by default):
- * tap opens the account menu, drag moves it. The position is stored
- * as a fraction of the free area in SharedPreferences, so it survives
- * reopening the session and rotation.
- *
- * Drag vs tap follows the reference exactly: a press that moves past
- * the system touch slop is a drag, anything less is a tap.
- */
-@Composable
-private fun SessionBalloon(
-    accountName: String,
-    store: AccountStore,
-    accounts: List<Account>,
-    currentSlot: Int,
-    onSwitchAccount: (Int) -> Unit,
-    onGoDashboard: (Boolean) -> Unit,
-    onReload: () -> Unit,
-) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    var menuOpen by remember { mutableStateOf(false) }
-    var balloonSizePx by remember { mutableStateOf(IntSize.Zero) }
-
-    val prefs = remember {
-        context.getSharedPreferences("balloon_pos", Context.MODE_PRIVATE)
-    }
-    var frac by remember {
-        mutableStateOf(
-            Offset(
-                prefs.getFloat("x_frac", 1f).coerceIn(0f, 1f),
-                prefs.getFloat("y_frac", 0f).coerceIn(0f, 1f),
-            ),
-        )
-    }
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val marginPx = with(density) { 16.dp.toPx() }
-        val maxW = with(density) { maxWidth.toPx() }
-        val maxH = with(density) { maxHeight.toPx() }
-        val maxX = (maxW - balloonSizePx.width - marginPx * 2).coerceAtLeast(0f)
-        val maxY = (maxH - balloonSizePx.height - marginPx * 2).coerceAtLeast(0f)
-        val offsetPx = Offset(
-            marginPx + frac.x * maxX,
-            marginPx + frac.y * maxY,
-        )
-
-        Box(
-            modifier = Modifier
-                .offset { IntOffset(offsetPx.x.roundToInt(), offsetPx.y.roundToInt()) }
-                .onGloballyPositioned { balloonSizePx = it.size }
-                .clip(RoundedCornerShape(50))
-                .background(MuseColors.Ink.copy(alpha = 0.92f))
-                .pointerInput(maxX, maxY) {
-                    val slopPx = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-                    // awaitPointerEventScope / awaitPointerEvent are
-                    // members of the pointer-input scopes (no import).
-                    // Up/cancel is detected with pressed, not with
-                    // changedToUpOrCanceled (absent in Compose UI 1.7).
-                    awaitPointerEventScope {
-                        while (true) {
-                            val down = awaitPointerEvent()
-                            val downChange = down.changes.firstOrNull() ?: continue
-                            if (!downChange.pressed || downChange.previousPressed) continue
-                            val downPos = downChange.position
-                            val startFrac = frac
-                            var dragged = false
-                            var done = false
-                            while (!done) {
-                                val event = awaitPointerEvent()
-                                for (change in event.changes) {
-                                    if (!change.pressed) {
-                                        done = true
-                                        break
-                                    }
-                                    val total = change.position - downPos
-                                    if (!dragged &&
-                                        (abs(total.x) > slopPx || abs(total.y) > slopPx)
-                                    ) {
-                                        dragged = true
-                                    }
-                                    if (dragged && maxX > 0f && maxY > 0f) {
-                                        frac = Offset(
-                                            ((marginPx + startFrac.x * maxX + total.x - marginPx) / maxX)
-                                                .coerceIn(0f, 1f),
-                                            ((marginPx + startFrac.y * maxY + total.y - marginPx) / maxY)
-                                                .coerceIn(0f, 1f),
-                                        )
-                                        change.consume()
-                                    }
-                                }
-                            }
-                            if (dragged) {
-                                prefs.edit()
-                                    .putFloat("x_frac", frac.x)
-                                    .putFloat("y_frac", frac.y)
-                                    .apply()
-                            } else {
-                                menuOpen = true
-                            }
-                        }
-                    }
-                }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Avatar photo when set, else the account initials.
-                val me = accounts.firstOrNull { it.slot == currentSlot }
-                if (me != null) {
-                    AccountAvatar(
-                        account = me,
-                        store = store,
-                        size = 24.dp,
-                        cornerRadius = 12.dp,
-                        fontSize = 10,
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-                Text(
-                    text = accountName,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                )
-                Text(
-                    text = " ▾",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-            }
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-            ) {
-                accounts.forEach { account ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = if (account.slot == currentSlot) {
-                                    "✓ ${account.name}"
-                                } else {
-                                    account.name
-                                },
-                                fontWeight = if (account.slot == currentSlot) {
-                                    FontWeight.Bold
-                                } else {
-                                    FontWeight.Normal
-                                },
-                            )
-                        },
-                        onClick = {
-                            menuOpen = false
-                            onSwitchAccount(account.slot)
-                        },
-                    )
-                }
-                if (accounts.isNotEmpty()) {
-                    HorizontalDivider()
-                }
-                DropdownMenuItem(
-                    text = { Text(text = "Muat ulang") },
-                    onClick = {
-                        menuOpen = false
-                        onReload()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(text = "Kembali ke dashboard") },
-                    onClick = {
-                        menuOpen = false
-                        onGoDashboard(false)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(text = "＋ Tambah akun") },
-                    onClick = {
-                        menuOpen = false
-                        onGoDashboard(true)
-                    },
-                )
-            }
         }
     }
 }

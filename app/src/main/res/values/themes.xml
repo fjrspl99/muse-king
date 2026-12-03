@@ -8,5 +8,18 @@
         <item name="android:navigationBarColor">@color/window_background_light</item>
     </style>
 
+    <!-- Light-only theme for the session activities. The session screen
+         is a WebView; forcing light here matches the reference app
+         (light-only theme) and keeps the WebView, its dialogs and the
+         popup menu in light mode even when the phone is in dark mode.
+         The 0.1.2 session screen followed the system dark theme, so
+         its Compose surface background was near-black — exactly the
+         black screen the user saw. -->
+    <style name="Theme.MuseKingSession" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
+    </style>
+
     <color name="window_background_light">#FDF7FF</color>
 </resources>

@@ -63,7 +63,22 @@
     <string name="remove_photo">Hapus foto</string>
     <string name="photo_saved">Foto profil disimpan</string>
     <string name="photo_failed">Tidak bisa menyimpan foto itu</string>
+    <string name="photo_failed_reason">Tidak bisa menyimpan foto: %1$s</string>
     <string name="photo_removed">Foto profil dihapus</string>
+
+    <!-- Diagnostik sesi (menu balloon) -->
+    <string name="diag_title">Diagnostik</string>
+    <string name="diag_url">URL</string>
+    <string name="diag_status">Status</string>
+    <string name="diag_error">Error terakhir</string>
+    <string name="diag_js">Cek JS</string>
+    <string name="diag_none">—</string>
+    <string name="diag_not_run">belum jalan</string>
+    <string name="diag_close">Tutup</string>
+    <string name="diag_reload">Muat ulang</string>
+    <string name="diag_state_loading">memuat</string>
+    <string name="diag_state_done">selesai</string>
+    <string name="diag_state_failed">gagal</string>
 
     <!-- Dashboard (mockup King Jarbi) -->
     <string name="console_label">MUSEKING • CONSOLE</string>

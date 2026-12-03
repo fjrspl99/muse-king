@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Deep teal launcher background (#01373c). -->
+<!-- Royal blue launcher background for the "muse" icon v2 (#1D4ED8). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#01373C" />
+    <solid android:color="#1D4ED8" />
 </shape>

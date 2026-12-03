@@ -10,7 +10,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
-import kotlin.math.roundToInt
 
 /**
  * JSON file store for the account list.
@@ -116,51 +115,127 @@ class AccountStore(context: Context) {
     }
 
     /**
-     * Copy a picked image (gallery URI) into internal storage as the
-     * slot's avatar: downscaled to at most 512 px on the long edge,
-     * JPEG quality 85. Old avatar is replaced. Runs on a background
-     * thread — callers must not call this on the main thread.
-     * Returns false when the image could not be read or written.
+     * Why the save returns a reason, not a Boolean (0.1.3): 0.1.2
+     * returned only true/false, so every failure — an unreadable
+     * gallery stream, an unsupported format, a failed write — surfaced
+     * as the same generic "tidak bisa menyimpan foto" and the real
+     * cause was unknowable. The 0.1.2 implementation also decoded
+     * straight from the content URI stream: a non-seekable gallery
+     * stream (or a format BitmapFactory cannot sniff from a stream,
+     * e.g. some HEIC/WebP from certain pickers) makes
+     * `decodeStream` return null with no error, which is the most
+     * likely cause of the user's failure. So the bytes are now copied
+     * to a temp file first and decoded from the FILE (seekable,
+     * retryable), and every failure step reports its own reason.
      */
-    fun saveAvatar(context: Context, slot: Int, uri: Uri): Boolean {
-        return try {
-            val resolver = context.contentResolver
+    sealed interface AvatarSaveResult {
+        data object Ok : AvatarSaveResult
+        data class Failed(val reason: String) : AvatarSaveResult
+    }
+
+    /**
+     * Copy a picked image (gallery URI) into internal storage as the
+     * slot's avatar: center-cropped to square, downscaled to at most
+     * 512 px on the long edge, JPEG quality 85 (~50–150 KB per
+     * account). Plain Bitmap ops only — no new library, no APK growth.
+     * Old avatar is replaced. Runs on a background thread — callers
+     * must not call this on the main thread.
+     */
+    fun saveAvatar(context: Context, slot: Int, uri: Uri): AvatarSaveResult {
+        val resolver = context.contentResolver
+        // 1) Copy the picked bytes to a temp file first. A content-URI
+        //    stream from a gallery picker is often non-seekable and
+        //    can only be read once; decoding bounds + pixels from the
+        //    same stream (the 0.1.2 approach) fails on such streams
+        //    and on formats BitmapFactory cannot sniff from a stream.
+        val tmp: File
+        try {
+            val avatarsDir = File(context.filesDir, "avatars").apply {
+                if (!exists() && !mkdirs() && !exists()) {
+                    return AvatarSaveResult.Failed("folder avatar tidak bisa dibuat")
+                }
+            }
+            tmp = File.createTempFile("avatar_", ".tmp", avatarsDir)
+            resolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(tmp).use { output -> input.copyTo(output) }
+            } ?: run {
+                tmp.delete()
+                return AvatarSaveResult.Failed("foto tidak bisa dibaca dari galeri")
+            }
+            if (tmp.length() == 0L) {
+                tmp.delete()
+                return AvatarSaveResult.Failed("file foto kosong")
+            }
+        } catch (e: SecurityException) {
+            return AvatarSaveResult.Failed("izin baca foto ditolak (${e.message})")
+        } catch (e: Exception) {
+            return AvatarSaveResult.Failed("foto tidak bisa dibaca (${e.message})")
+        }
+
+        try {
+            // 2) Decode bounds from the file (seekable), then pixels.
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            } ?: return false
+            BitmapFactory.decodeFile(tmp.absolutePath, bounds)
             val longest = maxOf(bounds.outWidth, bounds.outHeight)
-            if (longest <= 0) return false
+            if (longest <= 0) {
+                return AvatarSaveResult.Failed(
+                    "format foto tidak dikenali — coba JPG atau PNG",
+                )
+            }
             var sample = 1
-            while (longest / sample > 512) sample *= 2
+            while (longest / sample > 1024) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            val decoded = resolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, opts)
-            } ?: return false
-            val scaled = if (maxOf(decoded.width, decoded.height) > 512) {
-                val ratio = 512f / maxOf(decoded.width, decoded.height)
-                Bitmap.createScaledBitmap(
-                    decoded,
-                    (decoded.width * ratio).roundToInt().coerceAtLeast(1),
-                    (decoded.height * ratio).roundToInt().coerceAtLeast(1),
-                    true,
-                ).also { if (it != decoded) decoded.recycle() }
+            val decoded = BitmapFactory.decodeFile(tmp.absolutePath, opts)
+                ?: return AvatarSaveResult.Failed(
+                    "format foto tidak dikenali — coba JPG atau PNG",
+                )
+            // 3) Auto-crop: center-crop to square, then downscale to
+            //    max 512 px. Plain Bitmap ops only.
+            val side = minOf(decoded.width, decoded.height)
+            val cropped = Bitmap.createBitmap(
+                decoded,
+                (decoded.width - side) / 2,
+                (decoded.height - side) / 2,
+                side,
+                side,
+            )
+            if (cropped != decoded) decoded.recycle()
+            val scaled = if (side > 512) {
+                Bitmap.createScaledBitmap(cropped, 512, 512, true)
+                    .also { if (it != cropped) cropped.recycle() }
             } else {
-                decoded
+                cropped
             }
+            // 4) Write atomically (temp file + rename) so a failed
+            //    write never leaves a half-written avatar behind.
             val target = avatarFile(context, slot)
-            FileOutputStream(target).use { out ->
-                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)) return false
+            val outTmp = File.createTempFile("avatar_out_", ".tmp", target.parentFile)
+            try {
+                FileOutputStream(outTmp).use { out ->
+                    if (!scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)) {
+                        return AvatarSaveResult.Failed("gagal menulis file foto")
+                    }
+                }
+                if (!outTmp.renameTo(target)) {
+                    outTmp.copyTo(target, overwrite = true)
+                    outTmp.delete()
+                }
+            } finally {
+                outTmp.delete()
+                scaled.recycle()
             }
-            if (scaled != decoded) scaled.recycle()
             update { list ->
                 list.map {
                     if (it.slot == slot) it.copy(avatarPath = target.name) else it
                 }
             }
-            true
-        } catch (_: Exception) {
-            false
+            return AvatarSaveResult.Ok
+        } catch (e: OutOfMemoryError) {
+            return AvatarSaveResult.Failed("foto terlalu besar untuk memori HP")
+        } catch (e: Exception) {
+            return AvatarSaveResult.Failed("gagal menyimpan (${e.message})")
+        } finally {
+            tmp.delete()
         }
     }
 

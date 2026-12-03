@@ -6,5 +6,14 @@
         <item name="android:navigationBarColor">@color/window_background_dark</item>
     </style>
 
+    <!-- Same light session theme in night mode: the session screen
+         (WebView) must stay light even when the phone is in dark mode,
+         like the reference app. -->
+    <style name="Theme.MuseKingSession" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
+    </style>
+
     <color name="window_background_dark">#141218</color>
 </resources>

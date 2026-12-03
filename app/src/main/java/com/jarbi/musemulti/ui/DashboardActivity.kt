@@ -125,14 +125,18 @@ class DashboardActivity : ComponentActivity() {
         pendingAvatarSlot = null
         if (slot == null || uri == null) return@registerForActivityResult
         lifecycleScope.launch(Dispatchers.IO) {
-            val ok = store.saveAvatar(this@DashboardActivity, slot, uri)
+            val result = store.saveAvatar(this@DashboardActivity, slot, uri)
             reload()
             launch(Dispatchers.Main) {
-                Toast.makeText(
-                    this@DashboardActivity,
-                    if (ok) R.string.photo_saved else R.string.photo_failed,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                // The specific reason, not a generic message: 0.1.2
+                // hid every failure behind "tidak bisa menyimpan foto".
+                val text = when (result) {
+                    is AccountStore.AvatarSaveResult.Ok ->
+                        getString(R.string.photo_saved)
+                    is AccountStore.AvatarSaveResult.Failed ->
+                        getString(R.string.photo_failed_reason, result.reason)
+                }
+                Toast.makeText(this@DashboardActivity, text, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -1148,18 +1152,24 @@ class DashboardActivity : ComponentActivity() {
     ) {
         // Layout math (360dp screen, the narrowest common case):
         // content = 360 - 16*2 = 328dp. The "+ Tambah" button is
-        // ~128dp (13sp text + 18dp icon + 12dp side padding), the
-        // spacer 8dp, so the pill gets ~192dp for three tabs — each
+        // ~121dp (12sp text + 16dp icon + 12dp side padding), the
+        // spacer 8dp, so the pill gets ~199dp for three tabs — each
         // tab is weight(1f) with 2dp side padding, so nothing can
         // overflow or wrap vertically (the 0.1.0 bug: the button's
         // 24dp default side padding + 15sp text made it ~167dp and
         // the un-weighted tabs needed ~200dp, so "Sesi" wrapped
         // letter-by-letter and the button was clipped).
+        //
+        // 0.1.3 slimming (user: the bar is still too big and not
+        // neat; measured from his screenshot the pill was ~62dp
+        // tall): pill padding 6->4dp, tab vertical padding 6->4dp,
+        // icon 20->18dp, label 10->9sp, button 52->44dp. New pill
+        // height: 4 + (4 + 18 + ~11 + 4) + 4 = ~45dp.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MuseColors.Cream)
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -1167,7 +1177,7 @@ class DashboardActivity : ComponentActivity() {
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
                     .background(MuseColors.Ink)
-                    .padding(6.dp),
+                    .padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 NavTab(
@@ -1207,18 +1217,18 @@ class DashboardActivity : ComponentActivity() {
                     horizontal = 12.dp,
                     vertical = 0.dp,
                 ),
-                modifier = Modifier.height(52.dp),
+                modifier = Modifier.height(44.dp),
             ) {
                 Icon(
                     Icons.Filled.Add,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = getString(R.string.add_account),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     maxLines = 1,
                 )
             }
@@ -1239,7 +1249,7 @@ class DashboardActivity : ComponentActivity() {
                 .clip(RoundedCornerShape(50))
                 .then(if (selected) Modifier.background(MuseColors.Cream) else Modifier)
                 .clickable { onClick() }
-                .padding(horizontal = 2.dp, vertical = 6.dp),
+                .padding(horizontal = 2.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
@@ -1247,19 +1257,37 @@ class DashboardActivity : ComponentActivity() {
                     icon,
                     contentDescription = label,
                     tint = if (selected) MuseColors.TextDark else Color.White,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
+                // 0.1.3 badge fix. The 0.1.2 badge (14dp circle,
+                // offset (10,-6)dp, 7sp text) rendered its digits at
+                // the BOTTOM edge of the circle, spilling out below
+                // it — measured from the user's screenshot: the
+                // "OK" glyphs sit ~4dp below the circle centre, so
+                // the badge looks half-cut and is barely readable.
+                // Cause: the Text inherited Material 3's default
+                // text style (bodyLarge, 24sp line height) — only
+                // the font size was overridden, so the Text box was
+                // 24dp tall inside a 14dp badge and the glyphs
+                // landed low. Fix: explicit lineHeight == fontSize
+                // so the Text box is exactly the glyph height and
+                // centres properly; bigger circle (16dp) and text
+                // (8sp) so it is actually readable; offset (8,-2)dp
+                // so the badge top sits 6dp below the pill's top
+                // edge (pill padding 4dp + tab padding 4dp - 2dp
+                // offset) — fully inside the pill, never clipped.
                 Box(
                     modifier = Modifier
-                        .offset(x = 10.dp, y = (-6).dp)
-                        .size(14.dp)
+                        .offset(x = 8.dp, y = (-2).dp)
+                        .size(16.dp)
                         .clip(CircleShape)
                         .background(MuseColors.Gold),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = badge,
-                        fontSize = 7.sp,
+                        fontSize = 8.sp,
+                        lineHeight = 8.sp,
                         fontWeight = FontWeight.Bold,
                         color = MuseColors.TextDark,
                     )
@@ -1267,7 +1295,7 @@ class DashboardActivity : ComponentActivity() {
             }
             Text(
                 text = label,
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 maxLines = 1,
                 softWrap = false,
                 color = if (selected) MuseColors.TextDark else Color.White,
