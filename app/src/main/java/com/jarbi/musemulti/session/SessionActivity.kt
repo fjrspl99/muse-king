@@ -636,8 +636,16 @@ open class SessionActivity : ComponentActivity() {
         val tint = AccountTints.TINTS[(me?.tint ?: 0) % AccountTints.TINTS.size]
         val bitmap = me?.let { store.loadAvatarBitmap(this, it.avatarPath) }
         if (bitmap != null) {
+            // Foto balloon BULAT (user 4 Des 03:00 WIB: "foto yang di
+            // balloon dibikin bulat jangan kotak"). Dulu cornerRadius
+            // 12dp — tapi radius itu dihitung dalam piksel bitmap
+            // (512px), bukan ukuran tampil (24dp), jadi setelah
+            // CENTER_CROP yang kelihatan cuma kotak sudut sedikit
+            // membulat. isCircular = true bikin lingkaran sempurna
+            // berapa pun ukuran bitmap-nya. (Kartu akun tetap kotak
+            // membulat seperti mockup — cuma balloon yang bulat.)
             val drawable = RoundedBitmapDrawableFactory.create(resources, bitmap)
-            drawable.cornerRadius = dp(12).toFloat()
+            drawable.isCircular = true
             balloonAvatar.setImageDrawable(drawable)
             balloonAvatar.visibility = View.VISIBLE
             balloonInitials.visibility = View.GONE

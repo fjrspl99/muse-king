@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
@@ -145,8 +146,12 @@ class DashboardActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         store = AccountStore(this)
 
-        // Status bar teal like the mockup, light icons on it.
-        window.statusBarColor = android.graphics.Color.parseColor("#14685A")
+        // Status bar biru soft mengikuti warna biru lainnya
+        // (user 4 Des 02:33 WIB: yang ditunjuk panah di screenshot —
+        // ternyata status bar-nya, bukan pill LIVE). Dulu teal/hijau
+        // #14685A seperti mockup awal; sekarang #3A7CA5. Ikon status
+        // bar tetap putih (terang di atas biru).
+        window.statusBarColor = android.graphics.Color.parseColor("#3A7CA5")
         window.navigationBarColor = android.graphics.Color.parseColor("#F7F3E8")
         WindowCompat.getInsetsController(window, window.decorView)
             .isAppearanceLightStatusBars = false
@@ -501,14 +506,15 @@ class DashboardActivity : ComponentActivity() {
                 letterSpacing = 2.sp,
                 color = MuseColors.TextDark,
             )
-            // LIVE pill — biru soft mengikuti warna biru lainnya
-            // (user 4 Des 02:33 WIB, dari screenshot: yang ditunjuk
-            // panah). Dulu krem (GoldSoft) + teks gelap + dot biru;
-            // sekarang biru + teks putih + dot putih.
+            // LIVE pill — KEMBALI ke warna awal (krem) per user
+            // 4 Des 02:54 WIB ("live nya balikin ke warna awal").
+            // Sempat diganti biru karena panah di screenshot dikira
+            // menunjuk pill ini — ternyata yang ditunjuk panah adalah
+            // status bar (hijau), yang sekarang sudah dibirukan.
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(MuseColors.Blue)
+                    .background(MuseColors.GoldSoft)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -516,14 +522,14 @@ class DashboardActivity : ComponentActivity() {
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(Color.White),
+                        .background(MuseColors.Blue),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "${getString(R.string.live_label)} • ${formatClock(now)}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MuseColors.TextDark,
                 )
             }
         }
@@ -531,58 +537,45 @@ class DashboardActivity : ComponentActivity() {
 
     @Composable
     private fun HeroCard(onRefresh: () -> Unit) {
+        // Hero card: diagonal gradient royal -> soft blue, NO bubbles
+        // (user 4 Des 02:53 WIB: "royal soft aja" — varian A dari mockup
+        // hero-gradient). Bubbles dihapus total (dulu lingkaran pojok
+        // kanan 150dp + setengah lingkaran bawah 84x42dp + bubble kecil
+        // pojok kiri 56dp). Gradasi diagonal: royal #1D4ED8 (kiri atas,
+        // warna logo) -> soft blue #3A7CA5 (kanan bawah). Offset.Infinite
+        // = ujung diagonal bawah-kanan.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(158.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(MuseColors.Blue),
-        ) {
-            // Small white bubble, top-left corner (user 4 Des 02:33 WIB).
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .offset(x = (-20).dp, y = (-20).dp)
-                    .align(Alignment.TopStart)
-                    .background(Color.White, CircleShape),
-            )
-            // White circle, top-right (clipped by the card).
-            // Was gold; user 4 Des 02:01 WIB: all hero bubbles white.
-            Box(
-                modifier = Modifier
-                    .size(150.dp)
-                    .offset(x = 62.dp, y = (-72).dp)
-                    .align(Alignment.TopEnd)
-                    .background(Color.White, CircleShape),
-            )
-            // White semicircle, bottom edge. Smaller again per user
-            // 4 Des 02:33 WIB (was 120x60dp): 84x42dp so it never
-            // covers the subtitle line.
-            Box(
-                modifier = Modifier
-                    .size(84.dp, 42.dp)
-                    .offset(x = 34.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Color.White,
-                        RoundedCornerShape(topStart = 42.dp, topEnd = 42.dp),
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF1D4ED8),
+                            MuseColors.Blue,
+                        ),
+                        start = Offset.Zero,
+                        end = Offset.Infinite,
                     ),
-            )
-            // Refresh button sitting on the white circle.
+                ),
+        ) {
+            // Refresh button. Smaller per user 4 Des 02:56 WIB
+            // (was 46dp + 24dp icon): 36dp + 18dp icon.
             // Stays black (user 4 Des 02:01 WIB): dark border + dark icon.
             IconButton(
                 onClick = onRefresh,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(18.dp)
-                    .size(46.dp)
+                    .padding(16.dp)
+                    .size(36.dp)
                     .border(2.dp, MuseColors.TextDark, CircleShape),
             ) {
                 Icon(
                     Icons.Filled.Refresh,
                     contentDescription = getString(R.string.refresh),
                     tint = MuseColors.TextDark,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
             // Logo + texts.
@@ -646,7 +639,7 @@ class DashboardActivity : ComponentActivity() {
                         )
                         Text(
                             text = getString(R.string.hero_subtitle_brand),
-                            fontSize = 15.sp,
+                            fontSize = 12.sp,
                             fontFamily = FaunaPro,
                             color = MuseColors.Gold,
                             style = TextStyle(shadow = subtitleShadow),
@@ -1299,23 +1292,27 @@ class DashboardActivity : ComponentActivity() {
                 // centres properly; bigger circle (16dp) and text
                 // (8sp) so it is actually readable.
                 //
-                // 0.1.3c: ikon 16dp (dulu 18dp) + offset badge (12,-5)dp.
-                // Badge 16dp, tepi kiri di x=12dp pada ikon 16dp — cuma
-                // pojok kanan-atas ikon yang tersentuh. Atas badge 1dp
-                // di bawah tepi pill (pill 3dp + tab 3dp - 5dp offset),
-                // tetap utuh di dalam pill.
+                // 0.1.3d: badge dikecilin lagi (user 4 Des 02:58 WIB:
+                // "ukuran tulisan + bulatannya kecilin sedikit lgi
+                // biar gak kepotong atasnya"). Badge 16dp -> 14dp,
+                // teks 8sp -> 7sp, offset (12,-5)dp -> (12,-4)dp.
+                // Atas badge sekarang 2dp di bawah tepi pill
+                // (pill 3dp + tab 3dp - 4dp offset) — tidak mepet
+                // tepi lagi, jadi tidak kelihatan kepotong.
+                // Tepi kiri badge di x=12dp pada ikon 16dp — cuma
+                // pojok kanan-atas ikon yang tersentuh.
                 Box(
                     modifier = Modifier
-                        .offset(x = 12.dp, y = (-5).dp)
-                        .size(16.dp)
+                        .offset(x = 12.dp, y = (-4).dp)
+                        .size(14.dp)
                         .clip(CircleShape)
                         .background(MuseColors.Gold),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = badge,
-                        fontSize = 8.sp,
-                        lineHeight = 8.sp,
+                        fontSize = 7.sp,
+                        lineHeight = 7.sp,
                         fontWeight = FontWeight.Bold,
                         color = MuseColors.TextDark,
                     )
@@ -1326,10 +1323,11 @@ class DashboardActivity : ComponentActivity() {
             // lineHeight default Material 3 (24sp) — kotak teks 24dp
             // dengan glyph 9sp di tengahnya, jadi ada ~7dp ruang kosong
             // antara ikon dan huruf. Sekarang ikon nempel ke label.
+            // 0.1.3d: label 9sp -> 8sp (user 4 Des 02:58 WIB).
             Text(
                 text = label,
-                fontSize = 9.sp,
-                lineHeight = 9.sp,
+                fontSize = 8.sp,
+                lineHeight = 8.sp,
                 maxLines = 1,
                 softWrap = false,
                 color = if (selected) MuseColors.TextDark else Color.White,
