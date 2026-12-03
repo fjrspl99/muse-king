@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Muse Multi</string>
-    <string name="dashboard_title">Muse Multi</string>
+    <string name="app_name">MuseKing</string>
+    <string name="dashboard_title">MuseKing</string>
     <string name="dashboard_subtitle">%1$d akun</string>
     <string name="add_account">Tambah akun</string>
     <string name="add_account_title">Tambah akun</string>
@@ -52,11 +52,23 @@
     <string name="choose_file">Pilih file</string>
     <string name="cannot_open_file">Tidak bisa membuka file itu</string>
     <string name="url_copied">URL disalin</string>
+    <string name="session_loading">Memuat muse.ai…</string>
+    <string name="session_error_title">Tidak bisa memuat muse.ai</string>
+    <string name="session_error_http">Server menjawab HTTP %1$d — coba lagi nanti atau periksa koneksi.</string>
+    <string name="session_error_ssl">Koneksi tidak aman — sertifikat tidak valid.</string>
+    <string name="session_retry">Coba lagi</string>
+
+    <!-- Avatar -->
+    <string name="change_photo">Ganti foto profil</string>
+    <string name="remove_photo">Hapus foto</string>
+    <string name="photo_saved">Foto profil disimpan</string>
+    <string name="photo_failed">Tidak bisa menyimpan foto itu</string>
+    <string name="photo_removed">Foto profil dihapus</string>
 
     <!-- Dashboard (mockup King Jarbi) -->
-    <string name="console_label">MUSE MULTI • CONSOLE</string>
+    <string name="console_label">MUSEKING • CONSOLE</string>
     <string name="live_label">LIVE</string>
-    <string name="hero_title">Muse Multi</string>
+    <string name="hero_title">MuseKing</string>
     <string name="hero_online">Online</string>
     <string name="hero_subtitle_prefix">Multi-Profile Containers • </string>
     <string name="hero_subtitle_brand">KingJarbi</string>

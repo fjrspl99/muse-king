@@ -61,9 +61,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,7 +77,6 @@ import androidx.lifecycle.lifecycleScope
 import com.jarbi.musemulti.R
 import com.jarbi.musemulti.data.Account
 import com.jarbi.musemulti.data.AccountStore
-import com.jarbi.musemulti.data.AccountTints
 import com.jarbi.musemulti.data.Slots
 import com.jarbi.musemulti.theme.GraenMetal
 import com.jarbi.musemulti.theme.MuseColors
@@ -99,12 +101,41 @@ private enum class Filter { ALL, ACTIVE, NEW }
  */
 class DashboardActivity : ComponentActivity() {
 
+    companion object {
+        /** Open the dashboard with the "add account" dialog already open. */
+        const val EXTRA_OPEN_ADD = "open_add"
+    }
+
     private lateinit var store: AccountStore
     private val accountsFlow = MutableStateFlow<List<Account>>(emptyList())
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { /* result ignored — the app works without notifications */ }
+
+    /** Slot waiting for a picked avatar photo (set before launching). */
+    private var pendingAvatarSlot: Int? = null
+
+    private val pickAvatarLauncher = registerForActivityResult(
+        // GetContent (not PickVisualMedia): works on every API level
+        // with no storage permission, and its contract type is stable.
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val slot = pendingAvatarSlot
+        pendingAvatarSlot = null
+        if (slot == null || uri == null) return@registerForActivityResult
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = store.saveAvatar(this@DashboardActivity, slot, uri)
+            reload()
+            launch(Dispatchers.Main) {
+                Toast.makeText(
+                    this@DashboardActivity,
+                    if (ok) R.string.photo_saved else R.string.photo_failed,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,7 +185,9 @@ class DashboardActivity : ComponentActivity() {
         var tab by remember { mutableStateOf(Tab.ACCOUNTS) }
         var filter by remember { mutableStateOf(Filter.ALL) }
         var now by remember { mutableStateOf(System.currentTimeMillis()) }
-        var addDialog by remember { mutableStateOf(false) }
+        var addDialog by remember {
+            mutableStateOf(intent.getBooleanExtra(EXTRA_OPEN_ADD, false))
+        }
         var renameFor by remember { mutableStateOf<Account?>(null) }
         var deleteFor by remember { mutableStateOf<Account?>(null) }
         var menuFor by remember { mutableStateOf<Int?>(null) }
@@ -225,6 +258,28 @@ class DashboardActivity : ComponentActivity() {
                                     menuOpen = menuFor == account.slot,
                                     onMenuOpen = { menuFor = account.slot },
                                     onMenuClose = { menuFor = null },
+                                    onChangePhoto = {
+                                        menuFor = null
+                                        pendingAvatarSlot = account.slot
+                                        pickAvatarLauncher.launch("image/*")
+                                    },
+                                    onRemovePhoto = {
+                                        menuFor = null
+                                        lifecycleScope.launch(Dispatchers.IO) {
+                                            store.clearAvatar(
+                                                this@DashboardActivity,
+                                                account.slot,
+                                            )
+                                            reload()
+                                            launch(Dispatchers.Main) {
+                                                Toast.makeText(
+                                                    this@DashboardActivity,
+                                                    R.string.photo_removed,
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
+                                    },
                                     onRename = {
                                         menuFor = null
                                         renameFor = account
@@ -483,15 +538,17 @@ class DashboardActivity : ComponentActivity() {
                     .align(Alignment.TopEnd)
                     .background(MuseColors.Gold, CircleShape),
             )
-            // Pink semicircle, bottom edge.
+            // Pink semicircle, bottom edge. Kept small on purpose
+            // (user feedback 0.1.2): ~38% of the card width so it
+            // never covers the subtitle line.
             Box(
                 modifier = Modifier
-                    .size(210.dp, 104.dp)
+                    .size(120.dp, 60.dp)
                     .offset(x = 34.dp)
                     .align(Alignment.BottomCenter)
                     .background(
                         MuseColors.Pink,
-                        RoundedCornerShape(topStart = 104.dp, topEnd = 104.dp),
+                        RoundedCornerShape(topStart = 60.dp, topEnd = 60.dp),
                     ),
             )
             // Refresh button sitting on the gold circle.
@@ -552,17 +609,27 @@ class DashboardActivity : ComponentActivity() {
                         }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
+                    // Subtitle shadow (user feedback 0.1.2): the gold
+                    // Graen Metal "KingJarbi" on teal was hard to read,
+                    // so the whole line gets a subtle black shadow.
+                    val subtitleShadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.5f),
+                        offset = Offset(0f, 2f),
+                        blurRadius = 4f,
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = getString(R.string.hero_subtitle_prefix),
                             fontSize = 13.sp,
                             color = MuseColors.TextOnTealDim,
+                            style = TextStyle(shadow = subtitleShadow),
                         )
                         Text(
                             text = getString(R.string.hero_subtitle_brand),
                             fontSize = 15.sp,
                             fontFamily = GraenMetal,
                             color = MuseColors.Gold,
+                            style = TextStyle(shadow = subtitleShadow),
                         )
                     }
                 }
@@ -683,12 +750,13 @@ class DashboardActivity : ComponentActivity() {
         menuOpen: Boolean,
         onMenuOpen: () -> Unit,
         onMenuClose: () -> Unit,
+        onChangePhoto: () -> Unit,
+        onRemovePhoto: () -> Unit,
         onRename: () -> Unit,
         onToggleMute: () -> Unit,
         onDelete: () -> Unit,
         onOpen: () -> Unit,
     ) {
-        val tint = AccountTints.TINTS[account.tint % AccountTints.TINTS.size]
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -702,21 +770,14 @@ class DashboardActivity : ComponentActivity() {
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 0.dp),
         ) {
             Row(verticalAlignment = Alignment.Top) {
-                // Avatar with initials.
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(tint.background)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = account.initials,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(tint.foreground),
-                    )
-                }
+                // Avatar: custom photo when set, else initials.
+                AccountAvatar(
+                    account = account,
+                    store = store,
+                    size = 56.dp,
+                    cornerRadius = 16.dp,
+                    fontSize = 20,
+                )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -797,6 +858,16 @@ class DashboardActivity : ComponentActivity() {
                         expanded = menuOpen,
                         onDismissRequest = onMenuClose,
                     ) {
+                        DropdownMenuItem(
+                            text = { Text(text = getString(R.string.change_photo)) },
+                            onClick = onChangePhoto,
+                        )
+                        if (account.avatarPath != null) {
+                            DropdownMenuItem(
+                                text = { Text(text = getString(R.string.remove_photo)) },
+                                onClick = onRemovePhoto,
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(text = getString(R.string.rename)) },
                             onClick = onRename,
@@ -925,7 +996,6 @@ class DashboardActivity : ComponentActivity() {
 
     @Composable
     private fun MonitorRow(account: Account, now: Long) {
-        val tint = AccountTints.TINTS[account.tint % AccountTints.TINTS.size]
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -934,19 +1004,13 @@ class DashboardActivity : ComponentActivity() {
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(tint.background)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = account.initials,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(tint.foreground),
-                )
-            }
+            AccountAvatar(
+                account = account,
+                store = store,
+                size = 44.dp,
+                cornerRadius = 12.dp,
+                fontSize = 16,
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -1082,11 +1146,20 @@ class DashboardActivity : ComponentActivity() {
         onTab: (Tab) -> Unit,
         onAdd: () -> Unit,
     ) {
+        // Layout math (360dp screen, the narrowest common case):
+        // content = 360 - 16*2 = 328dp. The "+ Tambah" button is
+        // ~128dp (13sp text + 18dp icon + 12dp side padding), the
+        // spacer 8dp, so the pill gets ~192dp for three tabs — each
+        // tab is weight(1f) with 2dp side padding, so nothing can
+        // overflow or wrap vertically (the 0.1.0 bug: the button's
+        // 24dp default side padding + 15sp text made it ~167dp and
+        // the un-weighted tabs needed ~200dp, so "Sesi" wrapped
+        // letter-by-letter and the button was clipped).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MuseColors.Cream)
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -1095,7 +1168,6 @@ class DashboardActivity : ComponentActivity() {
                     .clip(RoundedCornerShape(50))
                     .background(MuseColors.Ink)
                     .padding(6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 NavTab(
@@ -1104,6 +1176,7 @@ class DashboardActivity : ComponentActivity() {
                     badge = "$accountCount",
                     selected = tab == Tab.ACCOUNTS,
                     onClick = { onTab(Tab.ACCOUNTS) },
+                    modifier = Modifier.weight(1f),
                 )
                 NavTab(
                     label = getString(R.string.tab_monitor),
@@ -1111,6 +1184,7 @@ class DashboardActivity : ComponentActivity() {
                     badge = getString(R.string.monitor_ok),
                     selected = tab == Tab.MONITOR,
                     onClick = { onTab(Tab.MONITOR) },
+                    modifier = Modifier.weight(1f),
                 )
                 NavTab(
                     label = getString(R.string.tab_sessions),
@@ -1118,9 +1192,10 @@ class DashboardActivity : ComponentActivity() {
                     badge = "$openCount",
                     selected = tab == Tab.SESSIONS,
                     onClick = { onTab(Tab.SESSIONS) },
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Button(
                 onClick = onAdd,
                 colors = ButtonDefaults.buttonColors(
@@ -1128,14 +1203,23 @@ class DashboardActivity : ComponentActivity() {
                     contentColor = MuseColors.TextDark,
                 ),
                 shape = RoundedCornerShape(50),
-                modifier = Modifier.height(58.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    horizontal = 12.dp,
+                    vertical = 0.dp,
+                ),
+                modifier = Modifier.height(52.dp),
             ) {
-                Icon(Icons.Filled.Add, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = getString(R.string.add_account),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                    fontSize = 13.sp,
+                    maxLines = 1,
                 )
             }
         }
@@ -1148,13 +1232,14 @@ class DashboardActivity : ComponentActivity() {
         badge: String,
         selected: Boolean,
         onClick: () -> Unit,
+        modifier: Modifier = Modifier,
     ) {
         Column(
-            modifier = Modifier
+            modifier = modifier
                 .clip(RoundedCornerShape(50))
                 .then(if (selected) Modifier.background(MuseColors.Cream) else Modifier)
                 .clickable { onClick() }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box {
@@ -1162,19 +1247,19 @@ class DashboardActivity : ComponentActivity() {
                     icon,
                     contentDescription = label,
                     tint = if (selected) MuseColors.TextDark else Color.White,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Box(
                     modifier = Modifier
-                        .offset(x = 12.dp, y = (-6).dp)
-                        .size(16.dp)
+                        .offset(x = 10.dp, y = (-6).dp)
+                        .size(14.dp)
                         .clip(CircleShape)
                         .background(MuseColors.Gold),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = badge,
-                        fontSize = 8.sp,
+                        fontSize = 7.sp,
                         fontWeight = FontWeight.Bold,
                         color = MuseColors.TextDark,
                     )
@@ -1182,7 +1267,9 @@ class DashboardActivity : ComponentActivity() {
             }
             Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
+                maxLines = 1,
+                softWrap = false,
                 color = if (selected) MuseColors.TextDark else Color.White,
             )
         }

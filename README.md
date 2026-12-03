@@ -1,4 +1,4 @@
-# Muse Multi
+# MuseKing
 
 Aplikasi Android untuk menjalankan beberapa akun [Muse](https://muse.ai) dalam
 satu aplikasi. Tiap akun login di **proses Android-nya sendiri** dengan
@@ -11,14 +11,19 @@ bercampur.
 ## Fitur
 
 - **Dashboard** (Jetpack Compose + Material 3): kartu akun dengan avatar
-  inisial, pill status sesi, badge, dan waktu terakhir dibuka.
+  foto/inisial, pill status sesi, badge, dan waktu terakhir dibuka.
+- **Avatar akun**: tiap akun bisa pakai foto profil sendiri (pilih dari
+  galeri lewat photo picker, tanpa izin storage; foto disalin ke
+  penyimpanan internal, maks 512px). Tanpa foto, tetap tampil inisial.
 - **Multi-akun**: sampai 10 slot akun. Tambah, ubah nama, hapus. Menghapus
   akun ikut menghapus direktori data WebView-nya (`app_webview_<slot>`) —
   sesi benar-benar logout.
 - **Sesi terisolasi per proses**: tiap akun jalan di proses `:acc_01` …
   `:acc_10` (`WebView.setDataDirectorySuffix()` di `Application.onCreate()`).
-- **Indikator URL**: layar sesi selalu menampilkan domain yang sedang dibuka
-  (ikon gembok + tombol "Buka di browser").
+- **Sesi fullscreen + balloon**: layar sesi adalah WebView fullscreen
+  tanpa URL bar. Balloon mengambang (pill gelap nama akun + "▾") bisa
+  diseret ke mana saja; tap balloon membuka menu ganti akun, kembali
+  ke dashboard, dan muat ulang. Posisi balloon tersimpan antar sesi.
 - **Notifikasi balasan selesai**: saat Muse selesai menjawab di akun yang
   sedang tidak dibuka, muncul notifikasi per akun (bisa di-mute per akun).
 - **Token meter**: persentase pemakaian token dari panel Settings → General
@@ -71,7 +76,8 @@ app/src/main/
     MuseApp.kt                   # setDataDirectorySuffix per proses
     data/                        # Account + AccountStore (JSON di filesDir)
     theme/                       # warna + tema Material 3 (krem/teal/emas)
-    ui/                          # DashboardActivity + SessionActivity
+    ui/                          # DashboardActivity (+ Avatar)
+    session/                     # SessionActivity + balloon sesi
     js/                          # payload JS (reply watcher, token meter)
     notify/                      # channel + pengiriman notifikasi
   res/

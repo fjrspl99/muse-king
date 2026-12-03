@@ -29,6 +29,14 @@ data class Account(
     val tokenPercent: Int?,
     /** Last heartbeat from the slot's session activity (epoch ms). */
     val lastSeenAt: Long?,
+    /**
+     * File name of the account's custom avatar inside files/avatars/
+     * (e.g. "acc_03.jpg"). Null = no custom photo, show initials.
+     * The file is a downscaled copy owned by the app, never a raw
+     * gallery URI (gallery URI grants expire and do not survive
+     * across processes).
+     */
+    val avatarPath: String? = null,
 ) {
     /** Two-letter initials from the name ("Muse 1" -> "M1"). */
     val initials: String

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Muse Multi — manifest.
+  MuseKing — manifest.
   Security posture (deliberate):
   - allowBackup=false: WebView session cookies must not leave the device
     via adb backup.

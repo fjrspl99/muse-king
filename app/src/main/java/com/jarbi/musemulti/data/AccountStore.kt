@@ -1,11 +1,16 @@
 package com.jarbi.musemulti.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
+import kotlin.math.roundToInt
 
 /**
  * JSON file store for the account list.
@@ -102,6 +107,86 @@ class AccountStore(context: Context) {
         }
     }
 
+    // -- avatar ------------------------------------------------------------
+
+    /** Internal-storage file for a slot's avatar photo. */
+    fun avatarFile(context: Context, slot: Int): File {
+        val dir = File(context.filesDir, "avatars").apply { if (!exists()) mkdirs() }
+        return File(dir, "acc_%02d.jpg".format(slot))
+    }
+
+    /**
+     * Copy a picked image (gallery URI) into internal storage as the
+     * slot's avatar: downscaled to at most 512 px on the long edge,
+     * JPEG quality 85. Old avatar is replaced. Runs on a background
+     * thread — callers must not call this on the main thread.
+     * Returns false when the image could not be read or written.
+     */
+    fun saveAvatar(context: Context, slot: Int, uri: Uri): Boolean {
+        return try {
+            val resolver = context.contentResolver
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            } ?: return false
+            val longest = maxOf(bounds.outWidth, bounds.outHeight)
+            if (longest <= 0) return false
+            var sample = 1
+            while (longest / sample > 512) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = resolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, opts)
+            } ?: return false
+            val scaled = if (maxOf(decoded.width, decoded.height) > 512) {
+                val ratio = 512f / maxOf(decoded.width, decoded.height)
+                Bitmap.createScaledBitmap(
+                    decoded,
+                    (decoded.width * ratio).roundToInt().coerceAtLeast(1),
+                    (decoded.height * ratio).roundToInt().coerceAtLeast(1),
+                    true,
+                ).also { if (it != decoded) decoded.recycle() }
+            } else {
+                decoded
+            }
+            val target = avatarFile(context, slot)
+            FileOutputStream(target).use { out ->
+                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)) return false
+            }
+            if (scaled != decoded) scaled.recycle()
+            update { list ->
+                list.map {
+                    if (it.slot == slot) it.copy(avatarPath = target.name) else it
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Remove a slot's avatar photo (file + model field). */
+    fun clearAvatar(context: Context, slot: Int) {
+        try {
+            avatarFile(context, slot).delete()
+        } catch (_: Exception) {
+        }
+        update { list ->
+            list.map { if (it.slot == slot) it.copy(avatarPath = null) else it }
+        }
+    }
+
+    /** Decode a slot's avatar bitmap, or null when missing/unreadable. */
+    fun loadAvatarBitmap(context: Context, avatarPath: String?): Bitmap? {
+        if (avatarPath.isNullOrBlank()) return null
+        return try {
+            val file = File(File(context.filesDir, "avatars"), avatarPath)
+            if (!file.exists()) return null
+            BitmapFactory.decodeFile(file.absolutePath)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun markOpened(slot: Int) {
         update { list ->
             list.map {
@@ -184,6 +269,11 @@ class AccountStore(context: Context) {
             val suffix = Slots.processSuffix(slot)
             File(context.applicationInfo.dataDir, "app_webview_$suffix")
                 .deleteRecursively()
+            // The avatar photo belongs to the deleted account too.
+            try {
+                avatarFile(context, slot).delete()
+            } catch (_: Exception) {
+            }
         }
         return removed
     }
@@ -229,6 +319,7 @@ class AccountStore(context: Context) {
         put("unread", a.unread)
         put("tokenPercent", a.tokenPercent ?: JSONObject.NULL)
         put("lastSeenAt", a.lastSeenAt ?: JSONObject.NULL)
+        put("avatarPath", a.avatarPath ?: JSONObject.NULL)
     }
 
     private fun fromJson(o: JSONObject): Account = Account(
@@ -244,5 +335,6 @@ class AccountStore(context: Context) {
         unread = o.optInt("unread", 0),
         tokenPercent = if (o.isNull("tokenPercent")) null else o.optInt("tokenPercent"),
         lastSeenAt = if (o.isNull("lastSeenAt")) null else o.optLong("lastSeenAt"),
+        avatarPath = if (o.isNull("avatarPath")) null else o.optString("avatarPath").takeIf { it.isNotBlank() },
     )
 }
