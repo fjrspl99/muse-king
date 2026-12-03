@@ -512,7 +512,7 @@ class DashboardActivity : ComponentActivity() {
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(MuseColors.Teal),
+                        .background(MuseColors.Blue),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -532,30 +532,33 @@ class DashboardActivity : ComponentActivity() {
                 .fillMaxWidth()
                 .height(158.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(MuseColors.Teal),
+                .background(MuseColors.Blue),
         ) {
-            // Gold circle, top-right (clipped by the card).
+            // White circle, top-right (clipped by the card).
+            // Was gold; user 4 Des 02:01 WIB: all hero bubbles white.
             Box(
                 modifier = Modifier
                     .size(150.dp)
                     .offset(x = 62.dp, y = (-72).dp)
                     .align(Alignment.TopEnd)
-                    .background(MuseColors.Gold, CircleShape),
+                    .background(Color.White, CircleShape),
             )
-            // Pink semicircle, bottom edge. Kept small on purpose
+            // White semicircle, bottom edge. Kept small on purpose
             // (user feedback 0.1.2): ~38% of the card width so it
             // never covers the subtitle line.
+            // Was pink; user 4 Des 02:01 WIB: all hero bubbles white.
             Box(
                 modifier = Modifier
                     .size(120.dp, 60.dp)
                     .offset(x = 34.dp)
                     .align(Alignment.BottomCenter)
                     .background(
-                        MuseColors.Pink,
+                        Color.White,
                         RoundedCornerShape(topStart = 60.dp, topEnd = 60.dp),
                     ),
             )
-            // Refresh button sitting on the gold circle.
+            // Refresh button sitting on the white circle.
+            // Stays black (user 4 Des 02:01 WIB): dark border + dark icon.
             IconButton(
                 onClick = onRefresh,
                 modifier = Modifier
@@ -579,8 +582,8 @@ class DashboardActivity : ComponentActivity() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    painter = painterResource(R.drawable.king_jarbi_hero),
-                    contentDescription = "King Jarbi",
+                    painter = painterResource(R.drawable.muse_king_hero),
+                    contentDescription = "MuseKing",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(68.dp)
@@ -613,19 +616,20 @@ class DashboardActivity : ComponentActivity() {
                         }
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    // Subtitle shadow (user feedback 0.1.2): the gold
-                    // Graen Metal "KingJarbi" on teal was hard to read,
-                    // so the whole line gets a subtle black shadow.
+                    // Subtitle shadow (user feedback 0.1.2 + 4 Des 02:03 WIB):
+                    // black shadow so the subtitle stays readable on the
+                    // soft-blue hero card. The "KingJarbi" brand text itself
+                    // is NOT changed (gold Graen Metal, per user).
                     val subtitleShadow = Shadow(
-                        color = Color.Black.copy(alpha = 0.5f),
+                        color = Color.Black.copy(alpha = 0.65f),
                         offset = Offset(0f, 2f),
-                        blurRadius = 4f,
+                        blurRadius = 5f,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = getString(R.string.hero_subtitle_prefix),
                             fontSize = 13.sp,
-                            color = MuseColors.TextOnTealDim,
+                            color = MuseColors.TextOnBlueDim,
                             style = TextStyle(shadow = subtitleShadow),
                         )
                         Text(
@@ -821,12 +825,12 @@ class DashboardActivity : ComponentActivity() {
                                 getString(R.string.not_logged_in)
                             },
                             background = if (account.isActive) {
-                                MuseColors.PillGreenBg
+                                MuseColors.PillBlueBg
                             } else {
                                 MuseColors.PillGreyBg
                             },
                             foreground = if (account.isActive) {
-                                MuseColors.PillGreenText
+                                MuseColors.PillBlueText
                             } else {
                                 MuseColors.PillGreyText
                             },
@@ -946,7 +950,7 @@ class DashboardActivity : ComponentActivity() {
                 Button(
                     onClick = onOpen,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MuseColors.Teal,
+                        containerColor = MuseColors.Blue,
                         contentColor = Color.White,
                     ),
                     shape = RoundedCornerShape(50),
@@ -966,7 +970,7 @@ class DashboardActivity : ComponentActivity() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp)
-                    .background(MuseColors.Teal),
+                    .background(MuseColors.Blue),
             )
         }
     }
@@ -1047,7 +1051,7 @@ class DashboardActivity : ComponentActivity() {
                     .size(10.dp)
                     .clip(CircleShape)
                     .background(
-                        if (account.isOpenNow(now)) MuseColors.Teal else MuseColors.PillGreyBg,
+                        if (account.isOpenNow(now)) MuseColors.Blue else MuseColors.PillGreyBg,
                     ),
             )
         }
@@ -1082,7 +1086,7 @@ class DashboardActivity : ComponentActivity() {
                         getString(R.string.session_closed)
                     },
                     fontSize = 12.sp,
-                    color = if (open) MuseColors.PillGreenText else MuseColors.TextMuted,
+                    color = if (open) MuseColors.PillBlueText else MuseColors.TextMuted,
                 )
                 Text(
                     text = formatOpenedLine(account.lastOpenedAt),
@@ -1091,7 +1095,7 @@ class DashboardActivity : ComponentActivity() {
                 )
             }
             TextButton(onClick = onOpen) {
-                Text(text = getString(R.string.open), color = MuseColors.Teal)
+                Text(text = getString(R.string.open), color = MuseColors.Blue)
             }
             TextButton(onClick = onClose) {
                 Text(text = getString(R.string.close_session), color = MuseColors.PinkDeep)
@@ -1108,8 +1112,8 @@ class DashboardActivity : ComponentActivity() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
-                painter = painterResource(R.drawable.king_jarbi_hero),
-                contentDescription = "King Jarbi",
+                painter = painterResource(R.drawable.muse_king_hero),
+                contentDescription = "MuseKing",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(96.dp)
@@ -1132,7 +1136,7 @@ class DashboardActivity : ComponentActivity() {
             Button(
                 onClick = onAdd,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MuseColors.Teal,
+                    containerColor = MuseColors.Blue,
                     contentColor = Color.White,
                 ),
                 shape = RoundedCornerShape(50),

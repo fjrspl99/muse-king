@@ -3,7 +3,9 @@ package com.jarbi.musemulti.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Palette sampled from the user's mockup (krem / teal tua / emas / pink).
+ * Palette — biru soft (user 4 Des 02:01 WIB): semua warna hijau diganti
+ * biru yang lebih soft, mirip hijau sebelumnya. Bubble hero jadi putih,
+ * tombol reload tetap hitam.
  * All neutrals come from these values so light and dark themes stay in
  * the same family.
  */
@@ -14,13 +16,13 @@ object MuseColors {
     val CardWhite = Color(0xFFFFFFFF)
     val SurfaceMuted = Color(0xFFEFE9D8)
 
-    // Brand
-    val Teal = Color(0xFF14685A) // hero card, primary buttons
-    val TealDark = Color(0xFF0E4B43) // logo tile teal (v6 artwork)
-    val TealDeep = Color(0xFF01373C) // launcher background
+    // Brand — soft blue (was deep teal #14685A)
+    val Blue = Color(0xFF3A7CA5) // hero card, primary buttons
+    val BlueDark = Color(0xFF2C6288) // darker blue
+    val BlueDeep = Color(0xFF123A52) // deep blue
     val Gold = Color(0xFFF2C230) // accent, badges, "+ Tambah"
     val GoldSoft = Color(0xFFFBF0C8) // LIVE pill background
-    val Pink = Color(0xFFF2A0B5) // semicircle, avatar tint
+    val Pink = Color(0xFFF2A0B5) // avatar tint (hero bubble is now white)
     val PinkDeep = Color(0xFFC25E7A)
 
     // Dark bars (filter bar, bottom nav)
@@ -30,27 +32,27 @@ object MuseColors {
     // Text
     val TextDark = Color(0xFF1A1E1D)
     val TextMuted = Color(0xFF6E7268)
-    val TextOnTeal = Color(0xFFFFFFFF)
-    val TextOnTealDim = Color(0xFFBFE3D8)
+    val TextOnBlue = Color(0xFFFFFFFF)
+    val TextOnBlueDim = Color(0xFFC6DCEC)
 
     // Pills
-    val PillGreenBg = Color(0xFFD9EEE6)
-    val PillGreenText = Color(0xFF14685A)
+    val PillBlueBg = Color(0xFFDCEBF5)
+    val PillBlueText = Color(0xFF3A7CA5)
     val PillLavenderBg = Color(0xFFE9E6F7)
     val PillLavenderText = Color(0xFF4A4580)
     val PillGreyBg = Color(0xFFECEAE2)
     val PillGreyText = Color(0xFF6E7268)
 
     // Avatar tints (see data.AccountTints for the pairs)
-    val AvatarTealBg = Color(0xFFD8EDE8)
+    val AvatarBlueBg = Color(0xFFDCEBF5)
     val AvatarPinkBg = Color(0xFFFBE3E8)
     val AvatarGoldBg = Color(0xFFFBF0D3)
     val AvatarLavenderBg = Color(0xFFE9E6F7)
-    val AvatarMintBg = Color(0xFFDFF0E9)
+    val AvatarSkyBg = Color(0xFFE4EFF7)
 
     // Dark theme
-    val DarkBg = Color(0xFF0F1B18)
-    val DarkSurface = Color(0xFF16261F)
-    val DarkSurfaceHigh = Color(0xFF1E322A)
-    val DarkTeal = Color(0xFF2E8B78)
+    val DarkBg = Color(0xFF0D1B26)
+    val DarkSurface = Color(0xFF132434)
+    val DarkSurfaceHigh = Color(0xFF1B3042)
+    val DarkBlue = Color(0xFF4A8BB5)
 }

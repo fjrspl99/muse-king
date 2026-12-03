@@ -22,10 +22,10 @@ val GraenMetal: FontFamily = FontFamily(
 )
 
 private val LightScheme = lightColorScheme(
-    primary = MuseColors.Teal,
-    onPrimary = MuseColors.TextOnTeal,
-    primaryContainer = MuseColors.PillGreenBg,
-    onPrimaryContainer = MuseColors.PillGreenText,
+    primary = MuseColors.Blue,
+    onPrimary = MuseColors.TextOnBlue,
+    primaryContainer = MuseColors.PillBlueBg,
+    onPrimaryContainer = MuseColors.PillBlueText,
     secondary = MuseColors.Gold,
     onSecondary = MuseColors.TextDark,
     background = MuseColors.Cream,
@@ -39,10 +39,10 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = MuseColors.DarkTeal,
-    onPrimary = MuseColors.TextOnTeal,
-    primaryContainer = MuseColors.TealDark,
-    onPrimaryContainer = MuseColors.TextOnTealDim,
+    primary = MuseColors.DarkBlue,
+    onPrimary = MuseColors.TextOnBlue,
+    primaryContainer = MuseColors.BlueDark,
+    onPrimaryContainer = MuseColors.TextOnBlueDim,
     secondary = MuseColors.Gold,
     onSecondary = MuseColors.TextDark,
     background = MuseColors.DarkBg,
@@ -50,7 +50,7 @@ private val DarkScheme = darkColorScheme(
     surface = MuseColors.DarkSurface,
     onSurface = MuseColors.Cream,
     surfaceVariant = MuseColors.DarkSurfaceHigh,
-    onSurfaceVariant = MuseColors.TextOnTealDim,
+    onSurfaceVariant = MuseColors.TextOnBlueDim,
     outline = MuseColors.DarkSurfaceHigh,
     error = MuseColors.Pink,
 )

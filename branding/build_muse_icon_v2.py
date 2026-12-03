@@ -53,37 +53,60 @@ text_w = 1150
 text_h = round(th * text_w / tw)
 text = text.resize((text_w, text_h), Image.LANCZOS)
 
-# --- "KING" subheading (Fauna Pro, huruf berjarak lebar) --------------------
-KING_SIZE = 160  # lebih kecil lagi (user 4 Des 01:49 WIB: Muse h1, KING h5)
-KING_TARGET_W = 1150  # lebar total sama seperti "Muse"
+# --- "KING" subheading (Fauna Pro) + garis di kiri-kanan ---------------------
+# (user 4 Des 01:57 WIB: "kingnya kasih garis gpp deh gak usah spacing
+# cuma kasih garis tambahan biar lebih bagus kasih seperti ini ' –—KING—– '").
+# Spacing lebar antar huruf DIBUANG — "KING" dirender normal (rapat),
+# digapit garis horizontal di kiri dan kanan supaya total lebar tetap
+# hampir sama dengan "Muse" (1150px).
+KING_SIZE = 120
+KING_TARGET_W = 1150  # lebar total (teks + garis) sama seperti "Muse"
+KING_LINE_GAP = 40    # jarak garis ke huruf
+KING_LINE_H = 10      # tebal garis
 king_font = ImageFont.truetype(KING_FONT, KING_SIZE)
-letters = "KING"
-widths = [king_font.getlength(c) for c in letters]
-gap = (KING_TARGET_W - sum(widths)) / (len(letters) - 1)
-king_img = Image.new("RGBA", (KING_TARGET_W, KING_SIZE * 2), (0, 0, 0, 0))
-kd = ImageDraw.Draw(king_img)
-x = 0.0
-for ch, wch in zip(letters, widths):
-    kd.text((x, 0), ch, font=king_font, fill=WHITE + (255,), anchor="lt")
-    x += wch + gap
-# trim ke isi (buang ruang atas/bawah)
-king_img = king_img.crop(king_img.split()[3].getbbox())
+king_text = Image.new("RGBA", (KING_TARGET_W, KING_SIZE * 2), (0, 0, 0, 0))
+kd = ImageDraw.Draw(king_text)
+kd.text((0, 0), "KING", font=king_font, fill=WHITE + (255,), anchor="lt")
+king_text = king_text.crop(king_text.split()[3].getbbox())
+king_w, king_h = king_text.size
+# komposisi: [garis] KING [garis], total 1150px, garis di tengah tinggi huruf
+king_img = Image.new("RGBA", (KING_TARGET_W, king_h), (0, 0, 0, 0))
+kd2 = ImageDraw.Draw(king_img)
+line_len = (KING_TARGET_W - king_w) // 2 - KING_LINE_GAP
+line_y0 = king_h // 2 - KING_LINE_H // 2
+line_y1 = line_y0 + KING_LINE_H
+kd2.rounded_rectangle([0, line_y0, line_len, line_y1],
+                      radius=KING_LINE_H // 2, fill=WHITE + (255,))
+kd2.rounded_rectangle([KING_TARGET_W - line_len, line_y0,
+                       KING_TARGET_W, line_y1],
+                      radius=KING_LINE_H // 2, fill=WHITE + (255,))
+king_img.alpha_composite(king_text, ((KING_TARGET_W - king_w) // 2, 0))
 king_w, king_h = king_img.size
 print("text size:", text_w, text_h, "| KING size:", king_w, king_h,
-      "| KING gap:", round(gap))
+      "| KING line:", line_len)
 
 # --- canvas -----------------------------------------------------------------
 img = Image.new("RGBA", (W, H), BLUE + (255,))
 
-# --- layout: Muse + gap + KING, block centered vertically --------------------
+# --- layout: Muse digeser ke kiri supaya tengah "us" di tengah kanvas ------
+# (user 4 Des 01:55 WIB). Diukur dari render teks (1818px lebar):
+# huruf "u" ~840-1020, "s" ~1080-1440 -> tengah "us" di x=1140.
+# Teks diskala ke 1150px -> tengah "us" = 1140*1150/1818 = ~721 dari tepi
+# kiri teks. Supaya titik itu di tengah kanvas (x=800), teks mulai di x=79.
+US_CENTER_RENDER = 1140
+TEXT_RENDER_W = 1818
+us_center_scaled = US_CENTER_RENDER * text_w / TEXT_RENDER_W
+MUSE_X_NUDGE = +100  # koreksi user 4 Des 01:56 + 01:58 WIB: "terlalu ke kiri,
+# ke kanan dikit" lalu "ke kanan dikit lagi" (+50 +50)
+text_x = round(W // 2 - us_center_scaled) + MUSE_X_NUDGE
 gap_y = 80
 block_h = text_h + gap_y + king_h
 y0 = (H - block_h) // 2
 text_y = y0
 king_y = y0 + text_h + gap_y
-print("Muse at y", text_y, "| KING at y", king_y)
+print("Muse at x", text_x, "y", text_y, "| KING at y", king_y)
 
-img.alpha_composite(text, ((W - text_w) // 2, text_y))
+img.alpha_composite(text, (text_x, text_y))
 img.alpha_composite(king_img, ((W - king_w) // 2, king_y))
 
 img = img.convert("RGB")

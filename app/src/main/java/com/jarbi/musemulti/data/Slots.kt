@@ -79,11 +79,11 @@ object AccountTints {
     data class Tint(val background: Long, val foreground: Long)
 
     val TINTS = listOf(
-        Tint(0xFFD8EDE8, 0xFF14685A), // teal
+        Tint(0xFFDCEBF5, 0xFF3A7CA5), // blue
         Tint(0xFFFBE3E8, 0xFFC25E7A), // pink
         Tint(0xFFFBF0D3, 0xFF8A6D1B), // gold
         Tint(0xFFE9E6F7, 0xFF4A4580), // lavender
-        Tint(0xFFDFF0E9, 0xFF0E6B5C), // mint
+        Tint(0xFFE4EFF7, 0xFF2C6288), // sky
     )
     const val COUNT = 5
 }
