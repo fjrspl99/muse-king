@@ -337,14 +337,6 @@ class DashboardActivity : ComponentActivity() {
                                 MonitorRow(account = account, now = now)
                             }
                         }
-                        item {
-                            Text(
-                                text = getString(R.string.font_credit),
-                                color = MuseColors.TextMuted,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
                     }
                     Tab.SESSIONS -> {
                         item {

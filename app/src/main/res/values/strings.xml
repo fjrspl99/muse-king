@@ -109,7 +109,6 @@
     <string name="monitor_empty">Belum ada akun untuk dimonitor.</string>
     <string name="sessions_empty">Belum ada sesi. Buka salah satu akun dulu.</string>
     <string name="monitor_last_opened">Terakhir dibuka: %1$s</string>
-    <string name="font_credit">Font Graen Metal © Nirmana Visual — free for personal use</string>
     <string name="account_added">Akun “%1$s” ditambahkan</string>
     <string name="account_deleted">Akun dihapus, sesi ikut terhapus</string>
     <string name="account_renamed">Nama akun diubah</string>
