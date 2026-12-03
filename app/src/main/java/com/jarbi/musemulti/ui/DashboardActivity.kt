@@ -1276,13 +1276,22 @@ class DashboardActivity : ComponentActivity() {
                 // landed low. Fix: explicit lineHeight == fontSize
                 // so the Text box is exactly the glyph height and
                 // centres properly; bigger circle (16dp) and text
-                // (8sp) so it is actually readable; offset (8,-2)dp
-                // so the badge top sits 6dp below the pill's top
-                // edge (pill padding 4dp + tab padding 4dp - 2dp
-                // offset) — fully inside the pill, never clipped.
+                // (8sp) so it is actually readable.
+                //
+                // 0.1.3b badge fix (user 4 Des 02:07 WIB: the gold
+                // badge COVERS the tab icon). Offset (8,-2)dp put
+                // the badge's left edge at x=8dp on an 18dp icon —
+                // the badge hid the right ~55% of the glyph. Now
+                // offset (14,-6)dp: the badge's left edge sits at
+                // x=14dp, so only the icon's top-right corner
+                // (4dp strip) goes behind it — a proper corner
+                // badge. Badge top is 2dp below the pill's top
+                // edge (pill padding 4dp + tab padding 4dp - 6dp
+                // offset), so it stays fully inside the pill,
+                // never clipped.
                 Box(
                     modifier = Modifier
-                        .offset(x = 8.dp, y = (-2).dp)
+                        .offset(x = 14.dp, y = (-6).dp)
                         .size(16.dp)
                         .clip(CircleShape)
                         .background(MuseColors.Gold),
