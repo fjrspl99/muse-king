@@ -1,7 +1,9 @@
 package com.jarbi.musemulti
 
 import android.app.Application
+import android.content.Context
 import android.webkit.WebView
+import com.jarbi.musemulti.i18n.LocaleHelper
 
 /**
  * Application class. Its one job is per-process WebView isolation:
@@ -14,6 +16,13 @@ import android.webkit.WebView
  * directory (and never calls setDataDirectorySuffix).
  */
 class MuseApp : Application() {
+
+    // Language: wrap the application context so app-wide resources
+    // (notifications, toasts from services) use the saved language.
+    // Activities wrap their own base context as well.
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(base))
+    }
 
     override fun onCreate() {
         super.onCreate()

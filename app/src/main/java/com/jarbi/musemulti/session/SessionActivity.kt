@@ -58,6 +58,7 @@ import com.jarbi.musemulti.data.AccountStore
 import com.jarbi.musemulti.data.AccountTints
 import com.jarbi.musemulti.data.SessionActivityExtras
 import com.jarbi.musemulti.data.Slots
+import com.jarbi.musemulti.i18n.LocaleHelper
 import com.jarbi.musemulti.js.JsPayloads
 import com.jarbi.musemulti.notify.Notifier
 import com.jarbi.musemulti.ui.DashboardActivity
@@ -115,6 +116,12 @@ import kotlin.math.abs
  *   from Kotlin, never injected JS.
  */
 open class SessionActivity : ComponentActivity() {
+
+    // Language: wrap the base context so the balloon menu, toasts and
+    // dialogs use the saved language (see LocaleHelper).
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     companion object {
         const val MUSE_URL = "https://muse.ai"
@@ -734,12 +741,12 @@ open class SessionActivity : ComponentActivity() {
             popup.menu.add(Menu.NONE, index, Menu.NONE, label)
         }
         if (accounts.isNotEmpty()) {
-            // "Menu Utama" (user 4 Des 03:21 WIB — was "Kembali ke dashboard").
-            popup.menu.add(Menu.NONE, MENU_MAIN, Menu.NONE, "Menu Utama")
-            popup.menu.add(Menu.NONE, MENU_ADD, Menu.NONE, "＋ Tambah akun")
-            // "Reload" (user 4 Des 03:26 WIB) — was "Muat ulang",
-            // moved to below "Tambah akun".
-            popup.menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, "Reload")
+            // Menu items as resources so they follow the app language
+            // (0.1.4). "Reload" stays English even in Indonesian —
+            // the user asked for that word on 4 Des 03:26 WIB.
+            popup.menu.add(Menu.NONE, MENU_MAIN, Menu.NONE, getString(R.string.menu_main))
+            popup.menu.add(Menu.NONE, MENU_ADD, Menu.NONE, getString(R.string.menu_add))
+            popup.menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, getString(R.string.menu_reload))
             // Diagnostik entry REMOVED (user 4 Des 03:21 WIB) — the
             // WebView now loads fine, so the entry is no longer needed.
             // showDiagnosticsDialog() is kept below for debugging and

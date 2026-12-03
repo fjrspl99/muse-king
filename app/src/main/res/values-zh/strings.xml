@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MuseKing</string>
+    <string name="dashboard_title">MuseKing</string>
+    <string name="dashboard_subtitle">%1$d 个账号</string>
+    <string name="add_account">添加账号</string>
+    <string name="add_account_title">添加账号</string>
+    <string name="account_name_hint">账号名称，例如：工作账号</string>
+    <string name="account_name_label">账号名称</string>
+    <string name="save">保存</string>
+    <string name="cancel">取消</string>
+    <string name="delete">删除</string>
+    <string name="rename">重命名</string>
+    <string name="rename_title">重命名账号</string>
+    <string name="delete_title">删除账号？</string>
+    <string name="delete_message">账号“%1$s”将被删除，其登录会话也会从本机清除。</string>
+    <string name="mute">静音通知</string>
+    <string name="unmute">开启通知</string>
+    <string name="empty_title">暂无账号</string>
+    <string name="empty_body">添加你的第一个 Muse 账号。每个账号都在独立进程中登录，会话互不干扰。</string>
+    <string name="logged_in">已登录</string>
+    <string name="logged_out">已退出</string>
+    <string name="token_label">Token %1$d%%</string>
+    <string name="token_unknown">Token —</string>
+    <string name="last_opened_never">从未打开</string>
+    <string name="last_opened_just_now">刚刚</string>
+    <string name="last_opened_minutes">%1$d 分钟前</string>
+    <string name="last_opened_hours">%1$d 小时前</string>
+    <string name="last_opened_days">%1$d 天前</string>
+    <string name="slots_full">账号槽位已满（最多 10 个）。</string>
+    <string name="notification_channel_name">Muse 回答完成</string>
+    <string name="notification_channel_desc">当 Muse 在某个账号中回答完毕时显示</string>
+    <string name="reply_done_fallback">Muse 已回答完毕</string>
+    <string name="download_done">下载完成：%1$s</string>
+    <string name="download_failed">下载失败</string>
+    <string name="download_started">开始下载：%1$s</string>
+    <string name="cannot_open_file_picker">无法打开文件选择器</string>
+    <string name="cannot_download_file">无法从应用内下载此文件</string>
+    <string name="storage_permission_denied">存储权限被拒绝——下载已取消</string>
+    <string name="open_in_browser">在浏览器中打开</string>
+    <string name="refresh">重新加载</string>
+    <string name="back">返回</string>
+    <string name="account_options">账号选项</string>
+    <string name="secure_connection">安全连接 (HTTPS)</string>
+    <string name="insecure_connection">非 HTTPS——输入数据时请小心</string>
+    <string name="notification_permission_title">开启通知？</string>
+    <string name="notification_permission_body">这样你就能知道 Muse 在未打开的账号中回答完毕。</string>
+    <string name="ask_later">稍后</string>
+    <string name="allow">允许</string>
+
+    <!-- Session screen -->
+    <string name="choose_file">选择文件</string>
+    <string name="cannot_open_file">无法打开该文件</string>
+    <string name="url_copied">链接已复制</string>
+    <string name="session_loading">正在加载 muse.ai…</string>
+    <string name="session_error_title">无法加载 muse.ai</string>
+    <string name="session_error_http">服务器返回 HTTP %1$d——请稍后再试或检查网络。</string>
+    <string name="session_error_ssl">连接不安全——证书无效。</string>
+    <string name="session_retry">重试</string>
+
+    <!-- Avatar -->
+    <string name="change_photo">更换头像</string>
+    <string name="remove_photo">删除照片</string>
+    <string name="photo_saved">头像已保存</string>
+    <string name="photo_failed">无法保存该照片</string>
+    <string name="photo_failed_reason">无法保存照片：%1$s</string>
+    <string name="photo_removed">头像已删除</string>
+
+    <!-- Diagnostik sesi (menu balloon) -->
+    <string name="diag_title">诊断</string>
+    <string name="diag_url">网址</string>
+    <string name="diag_status">状态</string>
+    <string name="diag_error">最近错误</string>
+    <string name="diag_js">JS 检测</string>
+    <string name="diag_none">—</string>
+    <string name="diag_not_run">尚未运行</string>
+    <string name="diag_close">关闭</string>
+    <string name="diag_reload">重新加载</string>
+    <string name="diag_state_loading">加载中</string>
+    <string name="diag_state_done">完成</string>
+    <string name="diag_state_failed">失败</string>
+
+    <!-- Dashboard (mockup King Jarbi) -->
+    <string name="console_label">MUSEKING • CONSOLE</string>
+    <string name="live_label">LIVE</string>
+    <string name="hero_title">MuseKing</string>
+    <string name="hero_online">在线</string>
+    <string name="hero_subtitle_prefix">Multi-Profile Containers • </string>
+    <string name="hero_subtitle_brand">KINGJARBI</string>
+    <string name="section_accounts">账号资料节点</string>
+    <string name="profiles_count">%1$d/%2$d 个资料</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_active">活跃</string>
+    <string name="filter_new">最新</string>
+    <string name="tab_accounts">账号</string>
+    <string name="tab_sessions">会话</string>
+    <string name="tab_settings">设置</string>
+    <!-- Menu balloon sesi -->
+    <string name="menu_main">主菜单</string>
+    <string name="menu_add">＋ 添加账号</string>
+    <string name="menu_reload">重新加载</string>
+    <!-- Pengaturan -->
+    <string name="settings_language">语言</string>
+    <string name="settings_language_desc">应用显示语言</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_version">版本 %1$s</string>
+    <string name="language_changed">语言已更改</string>
+    <string name="session_active">会话进行中</string>
+    <string name="not_logged_in">未登录</string>
+    <string name="cookie_saved">Cookie 已保存</string>
+    <string name="token_short">Token %1$d%%</string>
+    <string name="opened_count">已打开 %1$d 次</string>
+    <string name="opened_on">muse.ai • 打开于 %1$s</string>
+    <string name="open">打开</string>
+    <string name="close_session">关闭</string>
+    <string name="session_open_now">会话已打开</string>
+    <string name="session_closed">会话已关闭</string>
+    <string name="sessions_empty">暂无会话。请先打开一个账号。</string>
+    <string name="account_added">已添加账号“%1$s”</string>
+    <string name="account_deleted">账号已删除，会话也已删除</string>
+    <string name="account_renamed">账号名称已更改</string>
+    <string name="mute_on">已静音此账号的通知</string>
+    <string name="mute_off">已开启此账号的通知</string>
+    <string name="account_name_empty">账号名称不能为空</string>
+</resources>

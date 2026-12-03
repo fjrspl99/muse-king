@@ -3,6 +3,7 @@
 package com.jarbi.musemulti.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -35,7 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
@@ -75,10 +76,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.jarbi.musemulti.BuildConfig
 import com.jarbi.musemulti.R
 import com.jarbi.musemulti.data.Account
 import com.jarbi.musemulti.data.AccountStore
 import com.jarbi.musemulti.data.Slots
+import com.jarbi.musemulti.i18n.LocaleHelper
 import com.jarbi.musemulti.theme.FaunaPro
 import com.jarbi.musemulti.theme.MuseColors
 import com.jarbi.musemulti.theme.MuseMultiTheme
@@ -91,7 +94,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-private enum class Tab { ACCOUNTS, MONITOR, SESSIONS }
+// 0.1.4 (user 4 Des 03:47 WIB): Monitor diganti Pengaturan, Sesi
+// pindah ke tengah — Akun / Sesi / Pengaturan.
+private enum class Tab { ACCOUNTS, SESSIONS, SETTINGS }
 private enum class Filter { ALL, ACTIVE, NEW }
 
 /**
@@ -109,6 +114,12 @@ class DashboardActivity : ComponentActivity() {
 
     private lateinit var store: AccountStore
     private val accountsFlow = MutableStateFlow<List<Account>>(emptyList())
+
+    // Language: every Activity wraps its base context so its resources
+    // use the saved language (see LocaleHelper).
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase))
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -317,25 +328,38 @@ class DashboardActivity : ComponentActivity() {
                             }
                         }
                     }
-                    Tab.MONITOR -> {
+                    Tab.SETTINGS -> {
                         item {
                             SectionHeader(
-                                title = getString(R.string.tab_monitor),
-                                pill = getString(R.string.monitor_ok),
+                                title = getString(R.string.tab_settings),
+                                pill = getString(
+                                    R.string.settings_version,
+                                    BuildConfig.VERSION_NAME,
+                                ),
                             )
                         }
-                        if (accounts.isEmpty()) {
-                            item {
-                                Text(
-                                    text = getString(R.string.monitor_empty),
-                                    color = MuseColors.TextMuted,
-                                    fontSize = 14.sp,
-                                )
-                            }
-                        } else {
-                            items(accounts, key = { it.slot }) { account ->
-                                MonitorRow(account = account, now = now)
-                            }
+                        item {
+                            SettingsLanguageCard(
+                                current = LocaleHelper.getSavedLanguage(
+                                    this@DashboardActivity,
+                                ),
+                                onSelect = { code ->
+                                    if (code == LocaleHelper.getSavedLanguage(
+                                            this@DashboardActivity,
+                                        )
+                                    ) return@SettingsLanguageCard
+                                    LocaleHelper.setLanguage(this@DashboardActivity, code)
+                                    Toast.makeText(
+                                        this@DashboardActivity,
+                                        R.string.language_changed,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    // Recreate so every string reloads in
+                                    // the new language (attachBaseContext
+                                    // wraps with the just-saved choice).
+                                    recreate()
+                                },
+                            )
                         }
                     }
                     Tab.SESSIONS -> {
@@ -1012,57 +1036,66 @@ class DashboardActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun MonitorRow(account: Account, now: Long) {
-        Row(
+    private fun SettingsLanguageCard(
+        current: String,
+        onSelect: (String) -> Unit,
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color.White)
                 .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AccountAvatar(
-                account = account,
-                store = store,
-                size = 44.dp,
-                cornerRadius = 12.dp,
-                fontSize = 16,
+            Text(
+                text = getString(R.string.settings_language),
+                fontWeight = FontWeight.Bold,
+                color = MuseColors.TextDark,
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = account.name,
-                    fontWeight = FontWeight.Bold,
-                    color = MuseColors.TextDark,
-                )
-                Text(
-                    text = if (account.isActive) {
-                        getString(R.string.session_active) +
-                            if (account.hasCookie) " • ${getString(R.string.cookie_saved)}" else ""
-                    } else {
-                        getString(R.string.not_logged_in)
-                    },
-                    fontSize = 12.sp,
-                    color = MuseColors.TextMuted,
-                )
-                Text(
-                    text = getString(
-                        R.string.monitor_last_opened,
-                        relativeShort(account.lastOpenedAt, now),
-                    ) + " • " + getString(R.string.opened_count, account.openCount) +
-                        (account.tokenPercent?.let { " • ${getString(R.string.token_short, it)}" } ?: ""),
-                    fontSize = 12.sp,
-                    color = MuseColors.TextMuted,
-                )
+            Text(
+                text = getString(R.string.settings_language_desc),
+                fontSize = 12.sp,
+                color = MuseColors.TextMuted,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            LocaleHelper.LANGUAGES.forEach { (code, name) ->
+                val selected = code == current
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelect(code) }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = name,
+                        modifier = Modifier.weight(1f),
+                        color = MuseColors.TextDark,
+                    )
+                    // Radio: gold ring + filled dot when selected.
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .border(
+                                2.dp,
+                                if (selected) MuseColors.Gold else MuseColors.PillGreyBg,
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(MuseColors.Gold),
+                            )
+                        }
+                    }
+                }
             }
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (account.isOpenNow(now)) MuseColors.Blue else MuseColors.PillGreyBg,
-                    ),
-            )
         }
     }
 
@@ -1210,20 +1243,23 @@ class DashboardActivity : ComponentActivity() {
                     onClick = { onTab(Tab.ACCOUNTS) },
                     modifier = Modifier.weight(1f),
                 )
-                NavTab(
-                    label = getString(R.string.tab_monitor),
-                    icon = Icons.Filled.ShowChart,
-                    badge = getString(R.string.monitor_ok),
-                    selected = tab == Tab.MONITOR,
-                    onClick = { onTab(Tab.MONITOR) },
-                    modifier = Modifier.weight(1f),
-                )
+                // 0.1.4 (user 4 Des 03:47 WIB): Sesi pindah ke tengah,
+                // Monitor diganti Pengaturan di kanan — Akun / Sesi /
+                // Pengaturan. Ikon Pengaturan = roda gerigi (Settings).
                 NavTab(
                     label = getString(R.string.tab_sessions),
                     icon = Icons.Filled.GridView,
                     badge = "$openCount",
                     selected = tab == Tab.SESSIONS,
                     onClick = { onTab(Tab.SESSIONS) },
+                    modifier = Modifier.weight(1f),
+                )
+                NavTab(
+                    label = getString(R.string.tab_settings),
+                    icon = Icons.Filled.Settings,
+                    badge = null,
+                    selected = tab == Tab.SETTINGS,
+                    onClick = { onTab(Tab.SETTINGS) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -1261,7 +1297,8 @@ class DashboardActivity : ComponentActivity() {
     private fun NavTab(
         label: String,
         icon: androidx.compose.ui.graphics.vector.ImageVector,
-        badge: String,
+        // Null = no badge (Pengaturan tab has none).
+        badge: String?,
         selected: Boolean,
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
@@ -1305,21 +1342,23 @@ class DashboardActivity : ComponentActivity() {
                 // tepi lagi, jadi tidak kelihatan kepotong.
                 // Tepi kiri badge di x=12dp pada ikon 16dp — cuma
                 // pojok kanan-atas ikon yang tersentuh.
-                Box(
-                    modifier = Modifier
-                        .offset(x = 12.dp, y = (-4).dp)
-                        .size(14.dp)
-                        .clip(CircleShape)
-                        .background(MuseColors.Gold),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = badge,
-                        fontSize = 7.sp,
-                        lineHeight = 7.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MuseColors.TextDark,
-                    )
+                if (!badge.isNullOrEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = 12.dp, y = (-4).dp)
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(MuseColors.Gold),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = badge,
+                            fontSize = 7.sp,
+                            lineHeight = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MuseColors.TextDark,
+                        )
+                    }
                 }
             }
             // Label: lineHeight == fontSize (0.1.3c, user 4 Des 02:33 WIB:

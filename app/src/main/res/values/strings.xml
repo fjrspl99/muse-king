@@ -93,8 +93,18 @@
     <string name="filter_active">Aktif</string>
     <string name="filter_new">Baru</string>
     <string name="tab_accounts">Akun</string>
-    <string name="tab_monitor">Monitor</string>
     <string name="tab_sessions">Sesi</string>
+    <string name="tab_settings">Pengaturan</string>
+    <!-- Menu balloon sesi -->
+    <string name="menu_main">Menu Utama</string>
+    <string name="menu_add">＋ Tambah akun</string>
+    <string name="menu_reload">Reload</string>
+    <!-- Pengaturan -->
+    <string name="settings_language">Bahasa</string>
+    <string name="settings_language_desc">Bahasa tampilan aplikasi</string>
+    <string name="settings_about">Tentang</string>
+    <string name="settings_version">Versi %1$s</string>
+    <string name="language_changed">Bahasa diubah</string>
     <string name="session_active">Sesi Aktif</string>
     <string name="not_logged_in">Belum login</string>
     <string name="cookie_saved">Cookie Tersimpan</string>
@@ -105,10 +115,7 @@
     <string name="close_session">Tutup</string>
     <string name="session_open_now">Sesi terbuka</string>
     <string name="session_closed">Sesi tertutup</string>
-    <string name="monitor_ok">OK</string>
-    <string name="monitor_empty">Belum ada akun untuk dimonitor.</string>
     <string name="sessions_empty">Belum ada sesi. Buka salah satu akun dulu.</string>
-    <string name="monitor_last_opened">Terakhir dibuka: %1$s</string>
     <string name="account_added">Akun “%1$s” ditambahkan</string>
     <string name="account_deleted">Akun dihapus, sesi ikut terhapus</string>
     <string name="account_renamed">Nama akun diubah</string>

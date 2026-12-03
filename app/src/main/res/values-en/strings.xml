@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MuseKing</string>
+    <string name="dashboard_title">MuseKing</string>
+    <string name="dashboard_subtitle">%1$d accounts</string>
+    <string name="add_account">Add account</string>
+    <string name="add_account_title">Add account</string>
+    <string name="account_name_hint">Account name, e.g. Work Account</string>
+    <string name="account_name_label">Account name</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="rename">Rename</string>
+    <string name="rename_title">Rename account</string>
+    <string name="delete_title">Delete account?</string>
+    <string name="delete_message">Account “%1$s” will be deleted and its login session removed from this phone.</string>
+    <string name="mute">Mute notifications</string>
+    <string name="unmute">Unmute notifications</string>
+    <string name="empty_title">No accounts yet</string>
+    <string name="empty_body">Add your first Muse account. Each account logs in in its own process, so sessions never mix.</string>
+    <string name="logged_in">Signed in</string>
+    <string name="logged_out">Signed out</string>
+    <string name="token_label">Token %1$d%%</string>
+    <string name="token_unknown">Token —</string>
+    <string name="last_opened_never">Never opened</string>
+    <string name="last_opened_just_now">Just now</string>
+    <string name="last_opened_minutes">%1$d min ago</string>
+    <string name="last_opened_hours">%1$d hr ago</string>
+    <string name="last_opened_days">%1$d days ago</string>
+    <string name="slots_full">Account slots are full (max 10).</string>
+    <string name="notification_channel_name">Muse reply finished</string>
+    <string name="notification_channel_desc">Shown when Muse finishes answering in one of your accounts</string>
+    <string name="reply_done_fallback">Muse finished answering</string>
+    <string name="download_done">Download finished: %1$s</string>
+    <string name="download_failed">Download failed</string>
+    <string name="download_started">Download started: %1$s</string>
+    <string name="cannot_open_file_picker">Cannot open the file picker</string>
+    <string name="cannot_download_file">This file cannot be downloaded from the app</string>
+    <string name="storage_permission_denied">Storage permission denied — download cancelled</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="refresh">Reload</string>
+    <string name="back">Back</string>
+    <string name="account_options">Account options</string>
+    <string name="secure_connection">Secure connection (HTTPS)</string>
+    <string name="insecure_connection">Not HTTPS — be careful entering data</string>
+    <string name="notification_permission_title">Turn on notifications?</string>
+    <string name="notification_permission_body">So you know when Muse finishes answering in an account that is not open.</string>
+    <string name="ask_later">Later</string>
+    <string name="allow">Allow</string>
+
+    <!-- Session screen -->
+    <string name="choose_file">Choose file</string>
+    <string name="cannot_open_file">Cannot open that file</string>
+    <string name="url_copied">URL copied</string>
+    <string name="session_loading">Loading muse.ai…</string>
+    <string name="session_error_title">Cannot load muse.ai</string>
+    <string name="session_error_http">Server replied HTTP %1$d — try again later or check your connection.</string>
+    <string name="session_error_ssl">Insecure connection — invalid certificate.</string>
+    <string name="session_retry">Try again</string>
+
+    <!-- Avatar -->
+    <string name="change_photo">Change profile photo</string>
+    <string name="remove_photo">Remove photo</string>
+    <string name="photo_saved">Profile photo saved</string>
+    <string name="photo_failed">Cannot save that photo</string>
+    <string name="photo_failed_reason">Cannot save photo: %1$s</string>
+    <string name="photo_removed">Profile photo removed</string>
+
+    <!-- Diagnostik sesi (menu balloon) -->
+    <string name="diag_title">Diagnostics</string>
+    <string name="diag_url">URL</string>
+    <string name="diag_status">Status</string>
+    <string name="diag_error">Last error</string>
+    <string name="diag_js">JS check</string>
+    <string name="diag_none">—</string>
+    <string name="diag_not_run">not run yet</string>
+    <string name="diag_close">Close</string>
+    <string name="diag_reload">Reload</string>
+    <string name="diag_state_loading">loading</string>
+    <string name="diag_state_done">done</string>
+    <string name="diag_state_failed">failed</string>
+
+    <!-- Dashboard (mockup King Jarbi) -->
+    <string name="console_label">MUSEKING • CONSOLE</string>
+    <string name="live_label">LIVE</string>
+    <string name="hero_title">MuseKing</string>
+    <string name="hero_online">Online</string>
+    <string name="hero_subtitle_prefix">Multi-Profile Containers • </string>
+    <string name="hero_subtitle_brand">KINGJARBI</string>
+    <string name="section_accounts">Account Profile Nodes</string>
+    <string name="profiles_count">%1$d/%2$d profiles</string>
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_new">New</string>
+    <string name="tab_accounts">Accounts</string>
+    <string name="tab_sessions">Sessions</string>
+    <string name="tab_settings">Settings</string>
+    <!-- Menu balloon sesi -->
+    <string name="menu_main">Main Menu</string>
+    <string name="menu_add">＋ Add account</string>
+    <string name="menu_reload">Reload</string>
+    <!-- Pengaturan -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_desc">App display language</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="language_changed">Language changed</string>
+    <string name="session_active">Active Session</string>
+    <string name="not_logged_in">Not signed in</string>
+    <string name="cookie_saved">Cookies Saved</string>
+    <string name="token_short">Token %1$d%%</string>
+    <string name="opened_count">Opened %1$dx</string>
+    <string name="opened_on">muse.ai • Opened %1$s</string>
+    <string name="open">Open</string>
+    <string name="close_session">Close</string>
+    <string name="session_open_now">Session open</string>
+    <string name="session_closed">Session closed</string>
+    <string name="sessions_empty">No sessions yet. Open one of your accounts first.</string>
+    <string name="account_added">Account “%1$s” added</string>
+    <string name="account_deleted">Account deleted, session removed too</string>
+    <string name="account_renamed">Account name changed</string>
+    <string name="mute_on">Notifications muted for this account</string>
+    <string name="mute_off">Notifications turned on for this account</string>
+    <string name="account_name_empty">Account name cannot be empty</string>
+</resources>
