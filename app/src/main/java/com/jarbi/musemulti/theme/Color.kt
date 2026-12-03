@@ -17,7 +17,7 @@ object MuseColors {
     // Brand
     val Teal = Color(0xFF14685A) // hero card, primary buttons
     val TealDark = Color(0xFF0E4B43) // logo tile teal (v6 artwork)
-    val TealDeep = Color(0xFF01373C) // launcher background (KJ artwork)
+    val TealDeep = Color(0xFF01373C) // launcher background
     val Gold = Color(0xFFF2C230) // accent, badges, "+ Tambah"
     val GoldSoft = Color(0xFFFBF0C8) // LIVE pill background
     val Pink = Color(0xFFF2A0B5) // semicircle, avatar tint
