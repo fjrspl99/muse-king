@@ -1,123 +1,124 @@
 # MuseKing
 
-Aplikasi Android untuk menjalankan beberapa akun [Muse](https://muse.ai) dalam
-satu aplikasi. Tiap akun login di **proses Android-nya sendiri** dengan
-direktori data WebView sendiri, jadi cookie/sesi antar akun tidak pernah
-bercampur.
+An Android app for running multiple [Muse](https://muse.ai) accounts in
+one app. Each account logs in in **its own Android process** with its own
+WebView data directory, so cookies/sessions never mix between accounts.
 
-> Dibuat dari nol (clean-room) sebagai pengganti MuseMultiAccount — bukan
-> fork dan bukan salinan kodenya.
+> Built from scratch (clean-room) as a replacement for MuseMultiAccount — not
+> a fork and not a copy of its code.
 >
-> Versi saat ini: **0.1.5**.
+> Current version: **0.1.5**.
 
 ## Download
 
-APK terbaru: **[MuseKing 0.1.5](https://github.com/fjrspl99/muse-king/releases/download/v0.1.5/MuseKing-0.1.5.apk)** — atau lihat semua rilis di [halaman Releases](https://github.com/fjrspl99/muse-king/releases). APK ini debug-signed; izinkan instalasi dari sumber tidak dikenal saat memasang.
+Latest APK: **[MuseKing 0.1.5](https://github.com/fjrspl99/muse-king/releases/download/v0.1.5/MuseKing-0.1.5.apk)** — or see all releases on the [Releases page](https://github.com/fjrspl99/muse-king/releases). This APK is debug-signed; allow installation from unknown sources when installing.
 
-## Fitur
+## Features
 
-- **Dashboard** (Jetpack Compose + Material 3): kartu akun dengan avatar
-  foto/inisial, pill status sesi, badge, dan waktu terakhir dibuka.
-  Hero card gradasi biru royal → biru soft dengan garis putih tipis.
-- **Avatar akun**: tiap akun bisa pakai foto profil sendiri (pilih dari
-  galeri lewat photo picker, tanpa izin storage; foto disalin ke
-  penyimpanan internal, maks 512px). Tanpa foto, tetap tampil inisial.
-  Foto di balloon sesi tampil **bulat penuh**.
-- **Multi-akun**: sampai 10 slot akun. Tambah, ubah nama, hapus. Menghapus
-  akun ikut menghapus direktori data WebView-nya (`app_webview_<slot>`) —
-  sesi benar-benar logout.
-- **Sesi terisolasi per proses**: tiap akun jalan di proses `:acc_01` …
-  `:acc_10` (`WebView.setDataDirectorySuffix()` di `Application.onCreate()`).
-- **Sesi fullscreen + balloon**: layar sesi adalah WebView fullscreen
-  tanpa URL bar. Balloon mengambang (pill gelap foto bulat + nama akun +
-  "▾") bisa diseret ke mana saja; tap balloon membuka menu ganti akun
-  (➤ = akun aktif), Menu Utama, ＋ Tambah akun, dan Muat ulang. Posisi
-  balloon tersimpan antar sesi.
-- **Notifikasi balasan selesai**: saat Muse selesai menjawab di akun yang
-  sedang tidak dibuka, muncul notifikasi per akun (bisa di-mute per akun).
-- **Token meter**: persentase pemakaian token dari panel Settings → General
-  (best-effort; kalau tidak bisa dibaca, tampil "—").
-- **Download**: lewat DownloadManager dengan cookie sesi; file `blob:`/`data:`
-  lewat bridge JS ke aplikasi lalu disimpan ke folder Downloads.
-- **Tab Sesi & Pengaturan**: Sesi = daftar sesi dengan aksi Buka/Tutup;
-  Pengaturan = ganti bahasa aplikasi (Bahasa Indonesia, English, 中文, 日本語)
-  dan info versi. Bottom nav: Akun / Sesi / Pengaturan.
-- **Empat bahasa**: Bahasa Indonesia, English, 中文, 日本語 — berlaku ke seluruh
-  aplikasi termasuk menu balloon.
-- **Branding King Jarbi**: logo hero + ikon launcher (tulisan "Muse" +
-  "— KING —", tanpa mahkota, latar biru royal).
+- **Dashboard** (Jetpack Compose + Material 3): account cards with photo/initial
+  avatars, session status pills, badges, and last-opened time.
+  Hero card with a royal blue → soft blue gradient and a thin white line.
+- **Account avatars**: each account can use its own profile photo (picked from
+  the gallery via the photo picker, no storage permission needed; photos are
+  copied to internal storage, max 512px). Without a photo, initials are shown.
+  The photo in the session balloon is **fully circular**.
+- **Multi-account**: up to 10 account slots. Add, rename, delete. Deleting an
+  account also deletes its WebView data directory (`app_webview_<slot>`) —
+  the session is truly logged out.
+- **Per-process isolated sessions**: each account runs in its own process
+  `:acc_01` … `:acc_10` (`WebView.setDataDirectorySuffix()` in
+  `Application.onCreate()`).
+- **Fullscreen session + balloon**: the session screen is a fullscreen WebView
+  without a URL bar. The floating balloon (dark pill with circular photo +
+  account name + "▾") can be dragged anywhere; tapping the balloon opens the
+  account-switch menu (➤ = active account), Main Menu, ＋ Add account, and
+  Reload. The balloon position is saved across sessions.
+- **Reply-finished notifications**: when Muse finishes answering in an account
+  that is not currently open, a per-account notification appears (can be muted
+  per account).
+- **Token meter**: token usage percentage from the Settings → General panel
+  (best-effort; shows "—" when it cannot be read).
+- **Downloads**: via DownloadManager with the session cookie; `blob:`/`data:`
+  files go through a JS bridge to the app and are saved to the Downloads folder.
+- **Sessions & Settings tabs**: Sessions = list of sessions with Open/Close
+  actions; Settings = change the app language (Bahasa Indonesia, English, 中文,
+  日本語) and version info. Bottom nav: Accounts / Sessions / Settings.
+- **Four languages**: Bahasa Indonesia, English, 中文, 日本語 — applies to the
+  whole app including the balloon menu.
+- **King Jarbi branding**: hero logo + launcher icon (the word "Muse" +
+  "— KING —", no crown, royal blue background).
 
-## Keamanan
+## Security
 
-- `android:allowBackup="false"` (cookie sesi tidak bisa diambil lewat backup).
-- Script yang di-inject ke halaman **hanya** jalan kalau host-nya `muse.ai`.
-- Bridge JS tidak pernah membaca `document.cookie` / `localStorage`.
-- Tanpa cleartext traffic; `PendingIntent.FLAG_IMMUTABLE`.
-- **0.1.5 (hasil pentest WebView)**: balloon sesi menampilkan chip host
-  (muse.ai = biru, host lain = kuning + "⚠") dan semua navigasi keluar
-  muse.ai dilempar ke browser sistem (kecuali redirect chain di load
-  pertama); bridge JS diganti `WebMessageListener` yang terikat asal
-  `https://muse.ai` saja; muse.ai di-certificate-pinning; download
-  menolak non-https dan hanya mengirim cookie ke muse.ai; notifikasi
-  balasan disembunyikan dari lock screen; broadcast tutup-sesi dikunci
-  permission signature; akses `file://` dimatikan; download bridge
-  dibatasi 50 MB.
-- Izin hanya `INTERNET` + `POST_NOTIFICATIONS`
-  (+ `WRITE_EXTERNAL_STORAGE` maxSdk 28 untuk download di Android lama).
+- `android:allowBackup="false"` (session cookies cannot be taken via backup).
+- Injected scripts only run when the host is `muse.ai`.
+- The JS bridge never reads `document.cookie` / `localStorage`.
+- No cleartext traffic; `PendingIntent.FLAG_IMMUTABLE`.
+- **0.1.5 (WebView pentest results)**: the session balloon shows a host chip
+  (muse.ai = blue, other hosts = amber + "⚠") and all navigation leaving
+  muse.ai is sent to the system browser (except the redirect chain on first
+  load); the JS bridge was replaced with a `WebMessageListener` bound to
+  origin `https://muse.ai` only; muse.ai is certificate-pinned; downloads
+  reject non-https and only send cookies to muse.ai; reply notifications are
+  hidden from the lock screen; the close-session broadcast is locked behind a
+  signature permission; `file://` access is disabled; the download bridge is
+  capped at 50 MB.
+- Permissions only `INTERNET` + `POST_NOTIFICATIONS`
+  (+ `WRITE_EXTERNAL_STORAGE` maxSdk 28 for downloads on old Android).
 
-## Cara build
+## How to build
 
-Prasyarat: **JDK 17** dan **Android SDK** (command-line tools) dengan
-`platforms;android-35` dan `build-tools;35.0.0` terinstal, lalu:
+Prerequisites: **JDK 17** and the **Android SDK** (command-line tools) with
+`platforms;android-35` and `build-tools;35.0.0` installed, then:
 
 ```sh
 ./gradlew assembleDebug
 ```
 
-APK hasil build ada di `app/build/outputs/apk/debug/app-debug.apk`.
+The built APK is at `app/build/outputs/apk/debug/app-debug.apk`.
 
-Kalau build di mesin tanpa Android Studio, instal SDK-nya dulu:
+If building on a machine without Android Studio, install the SDK first:
 
 ```sh
-# contoh: SDK di ~/android-sdk
+# example: SDK in ~/android-sdk
 sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 ```
 
-Lalu arahkan Gradle ke SDK tersebut lewat `local.properties`:
+Then point Gradle at that SDK via `local.properties`:
 
 ```properties
 sdk.dir=/home/<user>/android-sdk
 ```
 
-## Struktur proyek
+## Project structure
 
 ```
 app/src/main/
-  AndroidManifest.xml            # 1 dashboard + 10 activity sesi (:acc_01..10)
+  AndroidManifest.xml            # 1 dashboard + 10 session activities (:acc_01..10)
   java/com/jarbi/musemulti/
-    MuseApp.kt                   # setDataDirectorySuffix per proses
-    data/                        # Account + AccountStore (JSON di filesDir)
-    i18n/                        # LocaleHelper (ganti bahasa)
-    theme/                       # warna + tema Material 3 (krem/biru/emas)
+    MuseApp.kt                   # setDataDirectorySuffix per process
+    data/                        # Account + AccountStore (JSON in filesDir)
+    i18n/                        # LocaleHelper (language switching)
+    theme/                       # Material 3 colors + theme (cream/blue/gold)
     ui/                          # DashboardActivity (+ Avatar)
-    session/                     # SessionActivity + balloon sesi
-    js/                          # payload JS (reply watcher, token meter)
-    notify/                      # channel + pengiriman notifikasi
+    session/                     # SessionActivity + session balloon
+    js/                          # JS payloads (reply watcher, token meter)
+    notify/                      # notification channel + delivery
   res/
-    drawable/                    # logo hero (ikon Ayaha), ikon launcher, notifikasi
-    font/                        # Fauna Pro (lihat lisensi di bawah)
-    mipmap-*/                    # launcher icon per densitas
-    values/ values-en/ values-zh/ # strings Indonesia / Inggris / Tionghoa
-branding/                        # aset logo sumber (PNG + skrip pembuatnya)
+    drawable/                    # hero logo (Ayaha icon), launcher icon, notification
+    font/                        # Fauna Pro (see license below)
+    mipmap-*/                    # launcher icon per density
+    values/ values-en/ values-zh/ values-ja/ # strings Indonesian / English / Chinese / Japanese
+branding/                        # source logo assets (PNGs + generator scripts)
 ```
 
-## Lisensi font
+## Font licenses
 
-- **Fauna Pro** (1001fonts, free for commercial use) di
-  `app/src/main/res/font/fauna_pro_demo_regular.otf` — dipakai untuk
-  subtitle "KINGJARBI" dan subheading "— KING —" di ikon launcher.
-- **Ayaha** (Pedro Teixeira Foundry, via FontSpace) — dipakai hanya untuk
-  me-render kata "Muse" di ikon launcher lewat FontSpace render API;
-  file font-nya **tidak** dibundel di aplikasi (demo/personal-use).
-- **Graen Metal** (Nirmana Visual) sudah **dihapus** dari aplikasi di
-  0.1.3c dan tidak dipakai di mana pun lagi.
+- **Fauna Pro** (1001fonts, free for commercial use) in
+  `app/src/main/res/font/fauna_pro_demo_regular.otf` — used for the
+  "KINGJARBI" subtitle and the "— KING —" subheading on the launcher icon.
+- **Ayaha** (Pedro Teixeira Foundry, via FontSpace) — used only to
+  render the word "Muse" on the launcher icon through the FontSpace render API;
+  the font file itself is **not** bundled in the app (demo/personal-use).
+- **Graen Metal** (Nirmana Visual) was **removed** from the app in
+  0.1.3c and is no longer used anywhere.
