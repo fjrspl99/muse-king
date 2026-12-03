@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+
+# Konfigurasi lokal (berisi path SDK di mesin masing-masing)
+local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# Keystore lokal (jangan pernah commit)
+*.jks
+*.keystore
+
+# OS
+.DS_Store
+
+# Branding: file preview font + arsip zip tidak perlu ikut repo.
+# Yang ikut: GraenMetal-Regular.otf + "!!! Read Me !!!.pdf" (lisensi).
+branding/fonts/*.png
+branding/fonts/*.zip
+
+# Log build
+*.log

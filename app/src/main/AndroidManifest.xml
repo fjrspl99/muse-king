@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Muse Multi — manifest.
+  Security posture (deliberate):
+  - allowBackup=false: WebView session cookies must not leave the device
+    via adb backup.
+  - usesCleartextTraffic=false: the app only talks to https://muse.ai.
+  - Only INTERNET + POST_NOTIFICATIONS (+ legacy storage on API <= 28).
+  - Session activities are exported=false and each runs in its own
+    process (:acc_01 .. :acc_10) so WebView data directories never mix.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <application
+        android:name=".MuseApp"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/no_backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MuseMulti"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".ui.DashboardActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- One session activity per account slot, each in its own
+             process. The WebView data directory suffix is the process
+             suffix (see MuseApp), so cookies/cache/localStorage are
+             isolated per account. -->
+        <activity
+            android:name=".session.Session01Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_01" />
+        <activity
+            android:name=".session.Session02Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_02" />
+        <activity
+            android:name=".session.Session03Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_03" />
+        <activity
+            android:name=".session.Session04Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_04" />
+        <activity
+            android:name=".session.Session05Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_05" />
+        <activity
+            android:name=".session.Session06Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_06" />
+        <activity
+            android:name=".session.Session07Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_07" />
+        <activity
+            android:name=".session.Session08Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_08" />
+        <activity
+            android:name=".session.Session09Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_09" />
+        <activity
+            android:name=".session.Session10Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:process=":acc_10" />
+
+    </application>
+
+</manifest>
