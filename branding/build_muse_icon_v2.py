@@ -54,7 +54,7 @@ text_h = round(th * text_w / tw)
 text = text.resize((text_w, text_h), Image.LANCZOS)
 
 # --- "KING" subheading (Fauna Pro, huruf berjarak lebar) --------------------
-KING_SIZE = 240
+KING_SIZE = 160  # lebih kecil lagi (user 4 Des 01:49 WIB: Muse h1, KING h5)
 KING_TARGET_W = 1150  # lebar total sama seperti "Muse"
 king_font = ImageFont.truetype(KING_FONT, KING_SIZE)
 letters = "KING"
