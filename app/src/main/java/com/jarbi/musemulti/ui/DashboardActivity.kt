@@ -639,7 +639,7 @@ class DashboardActivity : ComponentActivity() {
                         )
                         Text(
                             text = getString(R.string.hero_subtitle_brand),
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontFamily = FaunaPro,
                             color = MuseColors.Gold,
                             style = TextStyle(shadow = subtitleShadow),
