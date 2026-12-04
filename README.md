@@ -1,3 +1,5 @@
+![MuseKing — Multi-Profile Containers for Muse](branding/museking-github-banner.png)
+
 # MuseKing
 
 An Android app for running multiple [Muse](https://muse.ai) accounts in
@@ -12,6 +14,10 @@ WebView data directory, so cookies/sessions never mix between accounts.
 ## Download
 
 Latest APK: **[MuseKing 0.1.5](https://github.com/fjrspl99/muse-king/releases/download/v0.1.5/MuseKing-0.1.5.apk)** — or see all releases on the [Releases page](https://github.com/fjrspl99/muse-king/releases). This APK is debug-signed; allow installation from unknown sources when installing.
+
+## Screenshot
+
+<img src="branding/museking-phone-mockup.png" width="360" alt="MuseKing dashboard on Android">
 
 ## Features
 
