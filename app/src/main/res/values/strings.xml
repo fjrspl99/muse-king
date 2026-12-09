@@ -60,6 +60,13 @@
 
     <!-- Avatar -->
     <string name="change_photo">Ganti foto profil</string>
+    <string name="refresh_tokens">Refresh token</string>
+    <string name="refreshing_tokens">Memeriksa sisa token…</string>
+    <string name="token_free_label">Free token</string>
+    <string name="token_free_short_label">Mingguan</string>
+    <string name="token_bonus_label">Token tambahan</string>
+    <string name="token_stats_label">Statistik Token :</string>
+    <string name="token_used_label">Terpakai</string>
     <string name="remove_photo">Hapus foto</string>
     <string name="photo_saved">Foto profil disimpan</string>
     <string name="photo_failed">Tidak bisa menyimpan foto itu</string>
@@ -81,13 +88,13 @@
     <string name="diag_state_failed">gagal</string>
 
     <!-- Dashboard (mockup King Jarbi) -->
-    <string name="console_label">MUSEKING • CONSOLE</string>
+    <string name="console_label">CONSOLE</string>
     <string name="live_label">LIVE</string>
     <string name="hero_title">MuseKing</string>
     <string name="hero_online">Online</string>
     <string name="hero_subtitle_prefix">Multi-Profile Containers • </string>
     <string name="hero_subtitle_brand">KINGJARBI</string>
-    <string name="section_accounts">Node Profil Akun</string>
+    <string name="section_accounts">Account Profile</string>
     <string name="profiles_count">%1$d/%2$d profil</string>
     <string name="filter_all">Semua</string>
     <string name="filter_active">Aktif</string>
@@ -104,11 +111,27 @@
     <string name="settings_language_desc">Bahasa tampilan aplikasi</string>
     <string name="settings_about">Tentang</string>
     <string name="settings_version">Versi %1$s</string>
+    <string name="whats_new_title">Yang Baru</string>
+    <string name="whats_new_hint">Ketuk untuk melihat perubahan di versi ini</string>
+    <string name="theme_switch_to_dark">Ganti ke mode gelap</string>
+    <string name="theme_switch_to_light">Ganti ke mode terang</string>
+    <!-- "What's New": HANYA versi terbaru (0.1.30). Tiap update, GANTI
+         isi array ini dengan changelog versi terbaru — jangan tambah
+         entri riwayat (hemat tempat). Versi diambil dari
+         BuildConfig.VERSION_NAME, bukan dari string ini. -->
+    <string-array name="whats_new_items">
+        <item>Beberapa tampilan berubah</item>
+        <item>Seret untuk mengatur container</item>
+        <item>Statistik Token</item>
+    </string-array>
     <string name="language_changed">Bahasa diubah</string>
     <string name="session_active">Sesi Aktif</string>
     <string name="not_logged_in">Belum login</string>
     <string name="cookie_saved">Cookie Tersimpan</string>
-    <string name="token_short">Token %1$d%%</string>
+    <string name="token_short">Token %1$s</string>
+    <string name="token_remaining">Sisa token %1$s</string>
+    <string name="token_remaining_unknown">Sisa token —</string>
+    <string name="token_free">Gratis %1$s</string>
     <string name="opened_count">%1$dx dibuka</string>
     <string name="opened_on">muse.ai • Dibuka %1$s</string>
     <string name="opened_line">Dibuka %1$s</string>

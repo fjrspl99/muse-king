@@ -1,6 +1,6 @@
 ![MuseKing — Multi-Profile Containers for Muse](branding/museking-github-banner.png)
 
-# MuseKing
+# MuseKing - Multi Muse Account Manager
 
 An Android app for running multiple [Muse](https://muse.ai) accounts in
 one app. Each account logs in in **its own Android process** with its own
@@ -42,7 +42,7 @@ Latest APK: **[MuseKing 0.1.5](https://github.com/fjrspl99/muse-king/releases/do
 - **Reply-finished notifications**: when Muse finishes answering in an account
   that is not currently open, a per-account notification appears (can be muted
   per account).
-- **Token meter**: token usage percentage from the Settings → General panel
+- **Token stats**: token usage percentage from the Settings → General panel
   (best-effort; shows "—" when it cannot be read).
 - **Downloads**: via DownloadManager with the session cookie; `blob:`/`data:`
   files go through a JS bridge to the app and are saved to the Downloads folder.
@@ -108,7 +108,7 @@ app/src/main/
     theme/                       # Material 3 colors + theme (cream/blue/gold)
     ui/                          # DashboardActivity (+ Avatar)
     session/                     # SessionActivity + session balloon
-    js/                          # JS payloads (reply watcher, token meter)
+    js/                          # JS payloads (reply watcher, token stats)
     notify/                      # notification channel + delivery
   res/
     drawable/                    # hero logo (Ayaha icon), launcher icon, notification

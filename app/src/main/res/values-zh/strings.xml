@@ -60,6 +60,13 @@
 
     <!-- Avatar -->
     <string name="change_photo">更换头像</string>
+    <string name="refresh_tokens">刷新 Token</string>
+    <string name="refreshing_tokens">正在查询剩余 Token…</string>
+    <string name="token_free_label">Free token</string>
+    <string name="token_free_short_label">每周</string>
+    <string name="token_bonus_label">附加令牌</string>
+    <string name="token_stats_label">令牌统计：</string>
+    <string name="token_used_label">已用</string>
     <string name="remove_photo">删除照片</string>
     <string name="photo_saved">头像已保存</string>
     <string name="photo_failed">无法保存该照片</string>
@@ -81,13 +88,13 @@
     <string name="diag_state_failed">失败</string>
 
     <!-- Dashboard (mockup King Jarbi) -->
-    <string name="console_label">MUSEKING • CONSOLE</string>
+    <string name="console_label">CONSOLE</string>
     <string name="live_label">LIVE</string>
     <string name="hero_title">MuseKing</string>
     <string name="hero_online">在线</string>
     <string name="hero_subtitle_prefix">Multi-Profile Containers • </string>
     <string name="hero_subtitle_brand">KINGJARBI</string>
-    <string name="section_accounts">账号资料节点</string>
+    <string name="section_accounts">Account Profile</string>
     <string name="profiles_count">%1$d/%2$d 个资料</string>
     <string name="filter_all">全部</string>
     <string name="filter_active">活跃</string>
@@ -104,11 +111,26 @@
     <string name="settings_language_desc">应用显示语言</string>
     <string name="settings_about">关于</string>
     <string name="settings_version">版本 %1$s</string>
+    <string name="whats_new_title">更新内容</string>
+    <string name="whats_new_hint">点按查看此版本的更新内容</string>
+    <string name="theme_switch_to_dark">切换到深色模式</string>
+    <string name="theme_switch_to_light">切换到浅色模式</string>
+    <!-- “更新内容”：仅最新版本（0.1.30）。每次更新时，用新版本的更新日志
+         替换本数组——不要累积历史记录（节省空间）。版本号来自
+         BuildConfig.VERSION_NAME，而非此处。 -->
+    <string-array name="whats_new_items">
+        <item>部分显示已更改</item>
+        <item>可拖动管理容器</item>
+        <item>令牌统计</item>
+    </string-array>
     <string name="language_changed">语言已更改</string>
     <string name="session_active">会话进行中</string>
     <string name="not_logged_in">未登录</string>
     <string name="cookie_saved">Cookie 已保存</string>
-    <string name="token_short">Token %1$d%%</string>
+    <string name="token_short">Token %1$s</string>
+    <string name="token_remaining">剩余 Token %1$s</string>
+    <string name="token_remaining_unknown">剩余 Token —</string>
+    <string name="token_free">免费 %1$s</string>
     <string name="opened_count">已打开 %1$d 次</string>
     <string name="opened_on">muse.ai • 打开于 %1$s</string>
     <string name="opened_line">打开于 %1$s</string>

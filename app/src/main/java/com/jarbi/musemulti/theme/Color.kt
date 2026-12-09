@@ -55,4 +55,11 @@ object MuseColors {
     val DarkSurface = Color(0xFF132434)
     val DarkSurfaceHigh = Color(0xFF1B3042)
     val DarkBlue = Color(0xFF4A8BB5)
+
+    // Dark theme text (0.1.6): warm white + muted blue-grey so text
+    // stays readable on the dark surfaces above.
+    val DarkText = Color(0xFFF2EFE6)
+    val DarkMuted = Color(0xFFA8B8C4)
+    val DarkOutline = Color(0xFF3A4A58)
+    val DarkDanger = Color(0xFFF2A0B5) // delete/destructive text on dark
 }

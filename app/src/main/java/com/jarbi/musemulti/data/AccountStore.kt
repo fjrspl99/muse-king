@@ -36,7 +36,7 @@ class AccountStore(context: Context) {
             val arr = JSONArray(text)
             (0 until arr.length()).mapNotNull { i ->
                 arr.optJSONObject(i)?.let { fromJson(it) }
-            }.sortedBy { it.slot }
+            }.sortedBy { it.order }
         } catch (_: Exception) {
             emptyList()
         }
@@ -75,8 +75,15 @@ class AccountStore(context: Context) {
                 isOpen = false,
                 muted = false,
                 unread = 0,
-                tokenPercent = null,
+                remainingTokens = null,
+                totalTokens = null,
+                freeTokens = null,
+                freeTotalTokens = null,
+                tokenDebug = null,
+                tokenActionId = null,
                 lastSeenAt = null,
+                // New accounts go last in the current display order.
+                order = (list.maxOfOrNull { it.order } ?: 0) + 1,
             )
             list + created!!
         }
@@ -103,6 +110,33 @@ class AccountStore(context: Context) {
     fun setMuted(slot: Int, muted: Boolean) {
         update { list ->
             list.map { if (it.slot == slot) it.copy(muted = muted) else it }
+        }
+    }
+
+    /**
+     * Persist a new display order (0.1.6, drag-to-reorder on the
+     * dashboard). [ordered] is the full account list in the new
+     * order; each account's `order` is rewritten to its position,
+     * so the order survives restarts (loadAll sorts by `order`).
+     * Any account missing from [ordered] keeps its place at the end.
+     */
+    fun saveOrder(ordered: List<Account>) {
+        update { list ->
+            val bySlot = list.associateBy { it.slot }
+            val seen = mutableSetOf<Int>()
+            var index = 0
+            val result = mutableListOf<Account>()
+            for (account in ordered) {
+                val current = bySlot[account.slot] ?: continue
+                seen.add(account.slot)
+                result.add(current.copy(order = index++))
+            }
+            for (account in list) {
+                if (account.slot !in seen) {
+                    result.add(account.copy(order = index++))
+                }
+            }
+            result
         }
     }
 
@@ -301,10 +335,67 @@ class AccountStore(context: Context) {
         }
     }
 
-    fun setTokenPercent(slot: Int, percent: Int?) {
+    /**
+     * Stores the absolute remaining/total token counts and/or the free
+     * (referral) token balance read from the page (0.1.8: no percent
+     * any more). A null value leaves the stored one untouched, so a
+     * message that only carries some of the three never wipes the rest.
+     */
+    fun setTokenUsage(
+        slot: Int,
+        remainingTokens: Long?,
+        totalTokens: Long?,
+        freeTokens: Long?,
+        freeTotalTokens: Long? = null,
+        freeLabel: String? = null,
+        freeUsedPercent: Int? = null,
+    ) {
         update { list ->
             list.map {
-                if (it.slot == slot) it.copy(tokenPercent = percent) else it
+                if (it.slot == slot) {
+                    it.copy(
+                        remainingTokens = remainingTokens ?: it.remainingTokens,
+                        totalTokens = totalTokens ?: it.totalTokens,
+                        freeTokens = freeTokens ?: it.freeTokens,
+                        freeTotalTokens = freeTotalTokens ?: it.freeTotalTokens,
+                        freeLabel = freeLabel ?: it.freeLabel,
+                        freeUsedPercent = freeUsedPercent ?: it.freeUsedPercent,
+                        // Real counts arrived: the diagnostic is stale.
+                        tokenDebug = if (remainingTokens != null) null else it.tokenDebug,
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    /**
+     * Stores the token-stats diagnostic string (0.1.10). Overwrites
+     * the previous one; cleared when a later run reports real counts.
+     */
+    fun setTokenDebug(slot: Int, debug: String?) {
+        update { list ->
+            list.map {
+                if (it.slot == slot) it.copy(tokenDebug = debug) else it
+            }
+        }
+    }
+
+    /**
+     * Stores the fresh server-action id captured from the app's own
+     * fetchSubscriptionAction call (0.1.12). Overwrites the previous
+     * one; the stats uses it on the next run instead of the built-in
+     * default, so a Muse redeploy stops breaking the POST.
+     */
+    fun setTokenActionId(slot: Int, actionId: String) {
+        // 0.1.17: never persist a blank id or the literal string
+        // "null" (written by the 0.1.16 optString bug) — it would
+        // poison every later run's injected id.
+        if (actionId.isBlank() || actionId == "null") return
+        update { list ->
+            list.map {
+                if (it.slot == slot) it.copy(tokenActionId = actionId) else it
             }
         }
     }
@@ -392,9 +483,17 @@ class AccountStore(context: Context) {
         put("isOpen", a.isOpen)
         put("muted", a.muted)
         put("unread", a.unread)
-        put("tokenPercent", a.tokenPercent ?: JSONObject.NULL)
+        put("remainingTokens", a.remainingTokens ?: JSONObject.NULL)
+        put("totalTokens", a.totalTokens ?: JSONObject.NULL)
+        put("freeTokens", a.freeTokens ?: JSONObject.NULL)
+        put("freeTotalTokens", a.freeTotalTokens ?: JSONObject.NULL)
+        put("freeLabel", a.freeLabel ?: JSONObject.NULL)
+        put("freeUsedPercent", a.freeUsedPercent ?: JSONObject.NULL)
+        put("tokenDebug", a.tokenDebug ?: JSONObject.NULL)
+        put("tokenActionId", a.tokenActionId ?: JSONObject.NULL)
         put("lastSeenAt", a.lastSeenAt ?: JSONObject.NULL)
         put("avatarPath", a.avatarPath ?: JSONObject.NULL)
+        put("order", a.order)
     }
 
     private fun fromJson(o: JSONObject): Account = Account(
@@ -408,8 +507,18 @@ class AccountStore(context: Context) {
         isOpen = o.optBoolean("isOpen", false),
         muted = o.optBoolean("muted", false),
         unread = o.optInt("unread", 0),
-        tokenPercent = if (o.isNull("tokenPercent")) null else o.optInt("tokenPercent"),
+        remainingTokens = if (o.isNull("remainingTokens")) null else o.optLong("remainingTokens"),
+        totalTokens = if (o.isNull("totalTokens")) null else o.optLong("totalTokens"),
+        freeTokens = if (o.isNull("freeTokens")) null else o.optLong("freeTokens"),
+        freeTotalTokens = if (o.isNull("freeTotalTokens")) null else o.optLong("freeTotalTokens"),
+        freeLabel = if (o.isNull("freeLabel")) null else o.optString("freeLabel").takeIf { it.isNotBlank() },
+        freeUsedPercent = if (o.isNull("freeUsedPercent")) null else o.optInt("freeUsedPercent").takeIf { it in 0..100 },
+        tokenDebug = if (o.isNull("tokenDebug")) null else o.optString("tokenDebug"),
+        tokenActionId = if (o.isNull("tokenActionId")) null else o.optString("tokenActionId"),
         lastSeenAt = if (o.isNull("lastSeenAt")) null else o.optLong("lastSeenAt"),
         avatarPath = if (o.isNull("avatarPath")) null else o.optString("avatarPath").takeIf { it.isNotBlank() },
+        // Old files have no "order" key — fall back to the slot, which
+        // reproduces the pre-0.1.6 slot order exactly.
+        order = if (o.has("order")) o.optInt("order") else o.optInt("slot", 0),
     )
 }

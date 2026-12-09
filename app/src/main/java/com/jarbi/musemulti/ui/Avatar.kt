@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.jarbi.musemulti.data.Account
 import com.jarbi.musemulti.data.AccountStore
 import com.jarbi.musemulti.data.AccountTints
+import java.io.File
 
 /**
  * Account avatar: the account's custom photo when one is set and the
@@ -38,10 +39,22 @@ fun AccountAvatar(
 ) {
     val tint = AccountTints.TINTS[account.tint % AccountTints.TINTS.size]
     val context = LocalContext.current
-    // remember(account) re-runs when the account object is reloaded
-    // (new photo picked, photo removed, rename) — the file itself is
-    // read fresh from disk each time.
-    val bitmap = remember(account) {
+    // 0.1.6 bug fix: the avatar file is REPLACED in place under the
+    // same name ("acc_XX.jpg"), so a re-picked photo leaves the
+    // Account structurally EQUAL (same avatarPath) — and remember()
+    // compares its keys with ==, so the old bitmap stayed on screen
+    // forever even though the file on disk was already the new photo
+    // (toast said "saved", avatar never changed; only Remove + Change
+    // worked, because null -> name IS a different Account). The file's
+    // lastModified is therefore a second remember key: a replaced
+    // photo always has a new mtime, so the bitmap is re-decoded, while
+    // an unchanged photo keeps the cached bitmap (the dashboard
+    // recomposes every second for the live clock — decoding from disk
+    // on every frame would be wasteful).
+    val avatarFile = account.avatarPath?.let {
+        File(File(context.filesDir, "avatars"), it)
+    }
+    val bitmap = remember(account, avatarFile?.lastModified()) {
         store.loadAvatarBitmap(context, account.avatarPath)
     }
     if (bitmap != null) {

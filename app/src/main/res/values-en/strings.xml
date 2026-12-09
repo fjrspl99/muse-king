@@ -60,6 +60,13 @@
 
     <!-- Avatar -->
     <string name="change_photo">Change profile photo</string>
+    <string name="refresh_tokens">Refresh tokens</string>
+    <string name="refreshing_tokens">Checking remaining tokens…</string>
+    <string name="token_free_label">Free token</string>
+    <string name="token_free_short_label">Weekly</string>
+    <string name="token_bonus_label">Additional tokens</string>
+    <string name="token_stats_label">Token Statistic :</string>
+    <string name="token_used_label">Used</string>
     <string name="remove_photo">Remove photo</string>
     <string name="photo_saved">Profile photo saved</string>
     <string name="photo_failed">Cannot save that photo</string>
@@ -81,13 +88,13 @@
     <string name="diag_state_failed">failed</string>
 
     <!-- Dashboard (mockup King Jarbi) -->
-    <string name="console_label">MUSEKING • CONSOLE</string>
+    <string name="console_label">CONSOLE</string>
     <string name="live_label">LIVE</string>
     <string name="hero_title">MuseKing</string>
     <string name="hero_online">Online</string>
     <string name="hero_subtitle_prefix">Multi-Profile Containers • </string>
     <string name="hero_subtitle_brand">KINGJARBI</string>
-    <string name="section_accounts">Account Profile Nodes</string>
+    <string name="section_accounts">Account Profile</string>
     <string name="profiles_count">%1$d/%2$d profiles</string>
     <string name="filter_all">All</string>
     <string name="filter_active">Active</string>
@@ -104,11 +111,27 @@
     <string name="settings_language_desc">App display language</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="whats_new_title">What\'s New</string>
+    <string name="whats_new_hint">Tap to see what changed in this version</string>
+    <string name="theme_switch_to_dark">Switch to dark mode</string>
+    <string name="theme_switch_to_light">Switch to light mode</string>
+    <!-- "What's New": LATEST version only (0.1.30). On each update,
+         REPLACE this array with the newest version's changelog — do
+         not accumulate history (saves space). The version comes from
+         BuildConfig.VERSION_NAME, not from these strings. -->
+    <string-array name="whats_new_items">
+        <item>Some display has changed</item>
+        <item>you can drag to manage containers</item>
+        <item>Tokens statistic</item>
+    </string-array>
     <string name="language_changed">Language changed</string>
     <string name="session_active">Active Session</string>
     <string name="not_logged_in">Not signed in</string>
     <string name="cookie_saved">Cookies Saved</string>
-    <string name="token_short">Token %1$d%%</string>
+    <string name="token_short">Token %1$s</string>
+    <string name="token_remaining">Tokens left %1$s</string>
+    <string name="token_remaining_unknown">Tokens left —</string>
+    <string name="token_free">Free %1$s</string>
     <string name="opened_count">Opened %1$dx</string>
     <string name="opened_on">muse.ai • Opened %1$s</string>
     <string name="opened_line">Opened %1$s</string>

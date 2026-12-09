@@ -15,29 +15,37 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
@@ -48,6 +56,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,13 +75,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -80,11 +96,17 @@ import com.jarbi.musemulti.BuildConfig
 import com.jarbi.musemulti.R
 import com.jarbi.musemulti.data.Account
 import com.jarbi.musemulti.data.AccountStore
+import com.jarbi.musemulti.data.SessionActivityExtras
 import com.jarbi.musemulti.data.Slots
 import com.jarbi.musemulti.i18n.LocaleHelper
+import com.jarbi.musemulti.notify.Notifier
 import com.jarbi.musemulti.theme.FaunaPro
+import com.jarbi.musemulti.theme.LocalMusePalette
 import com.jarbi.musemulti.theme.MuseColors
 import com.jarbi.musemulti.theme.MuseMultiTheme
+import com.jarbi.musemulti.theme.ThemeMode
+import com.jarbi.musemulti.theme.ThemeModeStore
+import com.jarbi.musemulti.theme.isDark
 import com.jarbi.musemulti.theme.formatClock
 import com.jarbi.musemulti.theme.formatOpenedAt
 import com.jarbi.musemulti.theme.formatOpenedLine
@@ -98,6 +120,164 @@ import kotlinx.coroutines.launch
 // pindah ke tengah — Akun / Sesi / Pengaturan.
 private enum class Tab { ACCOUNTS, SESSIONS, SETTINGS }
 private enum class Filter { ALL, ACTIVE, NEW }
+
+/**
+ * Formats an absolute token count the way the user asked (0.1.8):
+ * 1_000_000_000 -> "1B", 10_000_000_000 -> "10B", 200_000_000 ->
+ * "200M", 1_500 -> "1.5K". Whole values never show ".0".
+ */
+private fun formatTokenCount(n: Long): String {
+    val scaled: Double
+    val suffix: String
+    when {
+        n >= 1_000_000_000_000L -> { scaled = n / 1e12; suffix = "T" }
+        n >= 1_000_000_000L -> { scaled = n / 1e9; suffix = "B" }
+        n >= 1_000_000L -> { scaled = n / 1e6; suffix = "M" }
+        n >= 1_000L -> { scaled = n / 1e3; suffix = "K" }
+        else -> return n.toString()
+    }
+    val oneDecimal = Math.round(scaled * 10) / 10.0
+    return if (oneDecimal == oneDecimal.toLong().toDouble()) {
+        "${oneDecimal.toLong()}$suffix"
+    } else {
+        "$oneDecimal$suffix"
+    }
+}
+
+/** "1B/10B" when the total is known, otherwise just "200M". */
+/**
+ * Token stats rows (0.1.12): Free token = plan tokens as a remaining
+ * percent ("70%"), Bonus token = referral balance as an absolute
+ * number ("15B"). A null fraction means "unknown" — the bar stays
+ * empty and the value shows "—".
+ */
+/**
+ * Used share of the bonus tokens, 0..1, or null if unknown
+ * (0.1.16, reference-repo format: the reference app's bar shows
+ * the used percent — "Extra 3%" is ~3% filled — so this row's
+ * bar matches its "14% · 26B" value; the Free row's bar still
+ * shows the remaining share). Falls back to the remaining share
+ * while the used percent is unknown.
+ */
+private fun bonusFraction(account: Account): Float? {
+    val used = account.freeUsedPercent
+    if (used != null) return (used / 100f).coerceIn(0f, 1f)
+    val free = account.freeTokens ?: return null
+    val total = account.freeTotalTokens
+    if (total == null || total <= 0) return 1f
+    return (free.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+}
+
+/**
+ * Free (weekly) token used percent (0.1.33, user 10 Des 00:01
+ * WIB: "dibawah token statistik tambahin ... StatsFreetoken-
+ * mingguan Free 4%"). The stats stores the Free plan as
+ * remaining/total: percent mode (total == 100, remaining =
+ * 100 - percentUsed) when the API gives percentUsed, absolute
+ * counts when it only gives a label pair. The user confirmed
+ * (00:03 WIB) that pct=100 on PLENGER V5 is the weekly
+ * free-token usage — percentUsed — and lbl=100% is the same
+ * thing in label form ("100% used"). So "Free 4%" = 4% of the
+ * weekly free quota used. Null = unknown, the line shows "—".
+ */
+private fun freeUsedPercent(account: Account): Int? {
+    val remaining = account.remainingTokens ?: return null
+    val total = account.totalTokens ?: return null
+    if (total <= 0) return null
+    return if (total == 100L) {
+        (100 - remaining).toInt().coerceIn(0, 100)
+    } else {
+        ((total - remaining) * 100 / total).toInt().coerceIn(0, 100)
+    }
+}
+
+private fun freeLineText(account: Account, freeLabel: String, usedLabel: String): String {
+    val used = freeUsedPercent(account) ?: return "$freeLabel —"
+    // 0.1.35 (user 10 Des 00:13 WIB: "pake simbol bisa? ...
+    // Weekly Used » %"): the » (U+00BB) separates "Used" from
+    // the percent — "Weekly Used » 4%" — same word order as the
+    // Additional line ("Used 0% • 1B tokens left"), so both lines
+    // scan the same way. Both words are localized per language
+    // (token_free_short_label: "Weekly" / "Mingguan" / "每周" /
+    // "週間"; token_used_label: "Used" / "Terpakai" / "已用" /
+    // "使用済み"). The » symbol is plain Unicode and renders in
+    // Compose Text on all locales.
+    return "$freeLabel $usedLabel » $used%"
+}
+
+private fun freeFraction(account: Account): Float? {
+    val used = freeUsedPercent(account) ?: return null
+    return (used / 100f).coerceIn(0f, 1f)
+}
+
+/**
+ * "Extra 14% • 26B token" (0.1.18, the reference app's line —
+ * user 9 Des 20:46 WIB: "buat kaya gini percis"; 0.1.19: only
+ * the count, not the full "26B tokens left" — the full label does
+ * not fit beside the Open button at a readable size, and the user
+ * reported it truncated ("14% digu..."). 21:10 WIB the user
+ * settled the wording himself: "Extra 14% • 26B token" — bullet
+ * separator, count + "token". The percent + remaining count are
+ * the information. The label is the Usage page's own string
+ * (topupRowValueLabel), but in the Indonesian locale it is a
+ * percent ("14% digunakan"), not a count — so when the label has
+ * no token count in it, the count is built from the raw
+ * topupBalance instead (26B, not the 1.1B the raw number used to
+ * show — that was a different field).
+ * 0.1.27 (user 9 Des 22:40 WIB: "kata Extra ganti dengan
+ * Used/Terpakai sesuain sama bahasa"): the leading word is no
+ * longer hardcoded "Extra" — it is the localized
+ * token_used_label ("Used" / "Terpakai" / "已用" / "使用済み"),
+ * passed in from the calling composable.
+ */
+private fun extraLineText(account: Account, usedLabel: String): String {
+    val label = account.freeLabel
+    val count = extraCountText(account, label)
+    if (count == "—") return "$usedLabel —"
+    val used = account.freeUsedPercent
+    // 0.1.22 (user 9 Des 21:42 WIB: "Stats Extra • tokens
+    // left"): the count is followed by the words "tokens left",
+    // like the reference app ("29B tokens left") — the bare
+    // "token" of 0.1.19/0.1.20/0.1.21 is replaced.
+    return if (used != null) "$usedLabel $used% • $count tokens left" else "$usedLabel $count tokens left"
+}
+
+/**
+ * Just the remaining-count part of the Extra line ("26B").
+ * Prefers the count inside the API label ("26B tokens left" ->
+ * "26B"); a percent-style label ("14% digunakan") has no count,
+ * so the raw balance is formatted instead. "—" when nothing is
+ * known yet.
+ */
+private fun extraCountText(account: Account, label: String?): String {
+    if (label != null) {
+        val trimmed = label.trim()
+        // The count sits in the token phrase, NOT at the head of
+        // the label. The Indonesian label is percent-first:
+        // "14% digunakan (sisa 26 M token...)" — the old code took
+        // the leading word and returned "14%", which is how 0.1.19
+        // showed "Extra 14% • 14% token". The English label is
+        // "14% used (26B tokens left)". So find a number + unit
+        // directly before "token(s)": "26 M token" or "26B tokens".
+        // The Indonesian "M" is miliar (billion) — the same
+        // account's English Usage page says "26B tokens left" —
+        // so an Indonesian label maps M to B; an English label
+        // keeps its unit (M = million). Comma decimals ("5,9")
+        // are normalised to dots ("5.9").
+        val m = Regex("(\\d+(?:[.,]\\d+)?)\\s*([BMK])?\\s*tokens?", RegexOption.IGNORE_CASE)
+            .find(trimmed)
+        if (m != null) {
+            val num = m.groupValues[1].replace(',', '.')
+            var unit = m.groupValues[2].uppercase()
+            val indonesian = trimmed.contains("digunakan", ignoreCase = true) ||
+                trimmed.contains("sisa", ignoreCase = true)
+            if (indonesian && unit == "M") unit = "B"
+            return num + unit
+        }
+    }
+    val free = account.freeTokens ?: return label?.trim() ?: "—"
+    return formatTokenCount(free)
+}
 
 /**
  * Dashboard — the mockup, exactly: cream background, console header with
@@ -156,23 +336,47 @@ class DashboardActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = AccountStore(this)
-
-        // Status bar biru soft mengikuti warna biru lainnya
-        // (user 4 Des 02:33 WIB: yang ditunjuk panah di screenshot —
-        // ternyata status bar-nya, bukan pill LIVE). Dulu teal/hijau
-        // #14685A seperti mockup awal; sekarang #3A7CA5. Ikon status
-        // bar tetap putih (terang di atas biru).
-        window.statusBarColor = android.graphics.Color.parseColor("#3A7CA5")
-        window.navigationBarColor = android.graphics.Color.parseColor("#F7F3E8")
-        WindowCompat.getInsetsController(window, window.decorView)
-            .isAppearanceLightStatusBars = false
+        applySystemBars(ThemeModeStore.isDark(this))
 
         setContent {
-            MuseMultiTheme {
-                DashboardScreen()
+            // Theme state lives here (0.1.6): the hero card's switch
+            // flips it, the choice is persisted, and the whole
+            // dashboard recomposes in the new mode.
+            var themeMode by remember {
+                mutableStateOf(ThemeModeStore.getSaved(this))
+            }
+            val dark = themeMode.isDark()
+            MuseMultiTheme(darkTheme = dark) {
+                DashboardScreen(
+                    dark = dark,
+                    onToggleTheme = {
+                        val next =
+                            if (dark) ThemeMode.LIGHT else ThemeMode.DARK
+                        ThemeModeStore.set(this, next)
+                        themeMode = next
+                        applySystemBars(next == ThemeMode.DARK)
+                    },
+                )
             }
         }
         maybeAskNotificationPermission()
+    }
+
+    /**
+     * Status bar biru soft mengikuti warna biru lainnya (user 4 Des
+     * 02:33 WIB: yang ditunjuk panah di screenshot — ternyata status
+     * bar-nya, bukan pill LIVE). Dulu teal/hijau #14685A seperti
+     * mockup awal; sekarang #3A7CA5. Ikon status bar tetap putih
+     * (terang di atas biru). Navigation bar mengikuti tema: krem di
+     * mode terang, gelap di mode gelap (0.1.6).
+     */
+    private fun applySystemBars(dark: Boolean) {
+        window.statusBarColor = android.graphics.Color.parseColor("#3A7CA5")
+        window.navigationBarColor = android.graphics.Color.parseColor(
+            if (dark) "#0D1B26" else "#F7F3E8",
+        )
+        WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = false
     }
 
     override fun onResume() {
@@ -186,6 +390,40 @@ class DashboardActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * "Refresh token" from a card's ⋮ menu (0.1.10, user 9 Des 18:35
+     * WIB): re-run the token stats on demand instead of waiting for
+     * the next session open.
+     * - Session open: ask the running session process to re-read the
+     *   usage now (broadcast, no activity switch); the card updates
+     *   when the stats reports back, so reload a couple of times
+     *   while the (possibly slow) stats chain finishes.
+     * - Session closed: open it with EXTRA_REFRESH_TOKENS — the
+     *   stats runs on page load plus one late re-run, and the card
+     *   updates when the user comes back (onResume reloads).
+     */
+    private fun refreshTokensFor(account: Account) {
+        if (account.isOpenNow()) {
+            sendBroadcast(Slots.refreshIntent(this, account.slot))
+            Toast.makeText(
+                this,
+                R.string.refreshing_tokens,
+                Toast.LENGTH_SHORT,
+            ).show()
+            lifecycleScope.launch {
+                delay(8_000)
+                reload()
+                delay(12_000)
+                reload()
+            }
+        } else {
+            val intent = Slots.openIntent(this, account.slot).apply {
+                putExtra(SessionActivityExtras.EXTRA_REFRESH_TOKENS, true)
+            }
+            startActivity(intent)
+        }
+    }
+
     private fun maybeAskNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (ContextCompat.checkSelfPermission(
@@ -193,17 +431,57 @@ class DashboardActivity : ComponentActivity() {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
         ) return
-        val prefs = getSharedPreferences("muse_multi", MODE_PRIVATE)
-        if (prefs.getBoolean("notif_asked", false)) return
-        prefs.edit().putBoolean("notif_asked", true).apply()
+        // 0.1.27 (user 9 Des 22:39 WIB: "notif di layar hp aja
+        // gak ada"): the old one-time gate (notif_asked) meant a
+        // single deny at first launch silenced system
+        // notifications forever — Android 13+ posts nothing
+        // without this permission, so a background reply produced
+        // no phone-screen notification at all. Ask on every
+        // launch until granted; if the user denied with "don't
+        // ask again" the system silently ignores the request and
+        // the bell still shows the saved preference.
+        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /**
+     * Ask for POST_NOTIFICATIONS when the user explicitly turns a
+     * bell ON (0.1.6): the launch-time ask above happens only once
+     * ever, so a user who denied it there would otherwise get an ON
+     * bell that never rings. No `notif_asked` gate here — this is an
+     * explicit user action. If the permission is permanently denied
+     * the system silently ignores the request and the bell still
+     * shows the saved preference; the app works without
+     * notifications either way.
+     */
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        ) return
         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     @Composable
-    private fun DashboardScreen() {
+    private fun DashboardScreen(
+        dark: Boolean,
+        onToggleTheme: () -> Unit,
+    ) {
+        val palette = LocalMusePalette.current
         val accounts by accountsFlow.collectAsState()
         var tab by remember { mutableStateOf(Tab.ACCOUNTS) }
         var filter by remember { mutableStateOf(Filter.ALL) }
+        // Drag-to-reorder (0.1.6): long-press a card, drag it up/down,
+        // drop to swap positions. Only under the ALL filter — reordering
+        // a filtered subset would be ambiguous (the hidden accounts
+        // have no position in the filtered view). The ⋮ button still
+        // opens the menu; long-press no longer does, it starts the drag.
+        val listState = rememberLazyListState()
+        val spacingPx = with(LocalDensity.current) { 14.dp.toPx() }
+        var draggingSlot by remember { mutableStateOf<Int?>(null) }
+        var dragTranslation by remember { mutableStateOf(0f) }
+        var dragOrder by remember { mutableStateOf<List<Account>?>(null) }
         var now by remember { mutableStateOf(System.currentTimeMillis()) }
         var addDialog by remember {
             mutableStateOf(intent.getBooleanExtra(EXTRA_OPEN_ADD, false))
@@ -212,11 +490,17 @@ class DashboardActivity : ComponentActivity() {
         var deleteFor by remember { mutableStateOf<Account?>(null) }
         var menuFor by remember { mutableStateOf<Int?>(null) }
 
-        // Live clock, one tick per second.
+        // Live clock, one tick per second — but never while the list
+        // is scrolling (0.1.14, user 9 Des 19:35 WIB: "scroll masih
+        // patah"). At 120 Hz a recomposition mid-fling drops a frame,
+        // so the tick waits for the scroll to settle; the clock just
+        // resumes a second later, nobody notices.
         LaunchedEffect(Unit) {
             while (true) {
                 delay(1_000)
-                now = System.currentTimeMillis()
+                if (!listState.isScrollInProgress) {
+                    now = System.currentTimeMillis()
+                }
             }
         }
 
@@ -225,14 +509,76 @@ class DashboardActivity : ComponentActivity() {
             Filter.ACTIVE -> accounts.filter { it.isActive }
             Filter.NEW -> accounts.filter { it.isNew }
         }
+        // The list actually shown: the live drag order while a drag is
+        // in progress, otherwise the (possibly filtered) list.
+        val shownAccounts = dragOrder ?: filtered
         val openCount = accounts.count { it.isOpenNow(now) }
+
+        fun onDragStart(slot: Int) {
+            draggingSlot = slot
+            dragTranslation = 0f
+            dragOrder = filtered
+        }
+
+        fun onDragEnd(commit: Boolean) {
+            val finalOrder = dragOrder
+            draggingSlot = null
+            dragTranslation = 0f
+            dragOrder = null
+            if (!commit || finalOrder == null) return
+            // Skip the write when nothing actually moved.
+            if (finalOrder.map { it.slot } == accounts.map { it.slot }) return
+            lifecycleScope.launch(Dispatchers.IO) {
+                store.saveOrder(finalOrder)
+                reload()
+            }
+        }
+
+        fun onDragMove(slot: Int, dragAmount: Offset, change: PointerInputChange) {
+            val order = dragOrder ?: return
+            val fromIndex = order.indexOfFirst { it.slot == slot }
+            if (fromIndex < 0) return
+            dragTranslation += dragAmount.y
+            change.consume()
+            // Card items start after the 4 header items (HeaderRow,
+            // HeroCard, SectionHeader, FilterBar).
+            val cards = listState.layoutInfo.visibleItemsInfo
+                .filter { it.index >= 4 }
+            val myPos = cards.indexOfFirst { it.key == slot }
+            if (myPos < 0) return
+            val mine = cards[myPos]
+            val centerY = mine.offset + dragTranslation + mine.size / 2f
+            // One step down: the dragged centre crossed the boundary
+            // into the card below.
+            val below = cards.getOrNull(myPos + 1)
+            if (below != null && centerY > below.offset - spacingPx / 2f) {
+                dragOrder = order.toMutableList().apply {
+                    add(fromIndex + 1, removeAt(fromIndex))
+                }
+                // The dragged card's layout offset grew by the card
+                // below's height + spacing; shift the translation back
+                // so the card stays glued to the finger.
+                dragTranslation -= (below.size + spacingPx)
+                return
+            }
+            // One step up: the dragged centre crossed the boundary
+            // into the card above.
+            val above = cards.getOrNull(myPos - 1)
+            if (above != null && centerY < above.offset + above.size + spacingPx / 2f) {
+                dragOrder = order.toMutableList().apply {
+                    add(fromIndex - 1, removeAt(fromIndex))
+                }
+                dragTranslation += (above.size + spacingPx)
+            }
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MuseColors.Cream),
+                .background(palette.background),
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
@@ -244,8 +590,8 @@ class DashboardActivity : ComponentActivity() {
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item { HeaderRow(now) }
-                item { HeroCard(onRefresh = { reload() }) }
+                item { HeaderRow(now, dark, onToggleTheme) }
+                item { HeroCard() }
 
                 when (tab) {
                     Tab.ACCOUNTS -> {
@@ -268,13 +614,59 @@ class DashboardActivity : ComponentActivity() {
                                 onSelect = { filter = it },
                             )
                         }
-                        if (filtered.isEmpty()) {
+                        if (shownAccounts.isEmpty()) {
                             item { EmptyState(onAdd = { addDialog = true }) }
                         } else {
-                            items(filtered, key = { it.slot }) { account ->
+                            items(shownAccounts, key = { it.slot }) { account ->
+                                val isDragging = draggingSlot == account.slot
                                 AccountCard(
+                                    modifier = Modifier
+                                        .zIndex(if (isDragging) 1f else 0f)
+                                        .graphicsLayer {
+                                            translationY =
+                                                if (isDragging) dragTranslation else 0f
+                                            val scale =
+                                                if (isDragging) 1.02f else 1f
+                                            scaleX = scale
+                                            scaleY = scale
+                                        }
+                                        .then(
+                                            if (isDragging) {
+                                                Modifier.shadow(
+                                                    12.dp,
+                                                    RoundedCornerShape(24.dp),
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .then(
+                                            if (filter == Filter.ALL) {
+                                                Modifier.pointerInput(account.slot) {
+                                                    detectDragGesturesAfterLongPress(
+                                                        onDragStart = {
+                                                            onDragStart(account.slot)
+                                                        },
+                                                        onDragEnd = {
+                                                            onDragEnd(commit = true)
+                                                        },
+                                                        onDragCancel = {
+                                                            onDragEnd(commit = false)
+                                                        },
+                                                        onDrag = { change, dragAmount ->
+                                                            onDragMove(
+                                                                account.slot,
+                                                                dragAmount,
+                                                                change,
+                                                            )
+                                                        },
+                                                    )
+                                                }
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                                     account = account,
-                                    now = now,
                                     menuOpen = menuFor == account.slot,
                                     onMenuOpen = { menuFor = account.slot },
                                     onMenuClose = { menuFor = null },
@@ -309,8 +701,21 @@ class DashboardActivity : ComponentActivity() {
                                         val muted = !account.muted
                                         lifecycleScope.launch(Dispatchers.IO) {
                                             store.setMuted(account.slot, muted)
+                                            if (muted) {
+                                                // A muted account must not
+                                                // keep a stale "reply done"
+                                                // notification in the tray.
+                                                Notifier.cancelForSlot(
+                                                    this@DashboardActivity,
+                                                    account.slot,
+                                                )
+                                            }
                                             reload()
                                         }
+                                        // Turning the bell ON: make sure the
+                                        // system permission is there, else
+                                        // the ON bell would never ring.
+                                        if (!muted) requestNotificationPermission()
                                         Toast.makeText(
                                             this@DashboardActivity,
                                             if (muted) R.string.mute_on else R.string.mute_off,
@@ -323,6 +728,10 @@ class DashboardActivity : ComponentActivity() {
                                     },
                                     onOpen = {
                                         startActivity(Slots.openIntent(this@DashboardActivity, account.slot))
+                                    },
+                                    onRefreshTokens = {
+                                        menuFor = null
+                                        refreshTokensFor(account)
                                     },
                                 )
                             }
@@ -361,6 +770,9 @@ class DashboardActivity : ComponentActivity() {
                                 },
                             )
                         }
+                        item {
+                            WhatsNewCard()
+                        }
                     }
                     Tab.SESSIONS -> {
                         item {
@@ -374,7 +786,7 @@ class DashboardActivity : ComponentActivity() {
                             item {
                                 Text(
                                     text = getString(R.string.sessions_empty),
-                                    color = MuseColors.TextMuted,
+                                    color = palette.muted,
                                     fontSize = 14.sp,
                                 )
                             }
@@ -476,6 +888,11 @@ class DashboardActivity : ComponentActivity() {
         deleteFor?.let { account ->
             AlertDialog(
                 onDismissRequest = { deleteFor = null },
+                // Theme-aware colours (0.1.6): card surface + text
+                // from the palette, so the dialog follows light/dark.
+                containerColor = palette.card,
+                titleContentColor = palette.text,
+                textContentColor = palette.text,
                 title = { Text(text = getString(R.string.delete_title)) },
                 text = {
                     Text(
@@ -499,7 +916,7 @@ class DashboardActivity : ComponentActivity() {
                     }) {
                         Text(
                             text = getString(R.string.delete),
-                            color = MuseColors.PinkDeep,
+                            color = palette.danger,
                         )
                     }
                 },
@@ -515,28 +932,76 @@ class DashboardActivity : ComponentActivity() {
     // -- pieces ------------------------------------------------------------
 
     @Composable
-    private fun HeaderRow(now: Long) {
-        Row(
+    private fun HeaderRow(now: Long, dark: Boolean, onToggleTheme: () -> Unit) {
+        val palette = LocalMusePalette.current
+        // 0.1.31 (user 9 Des 23:52 WIB: "kenapa mode light/dark
+        // ga ditengah sesuai garis?"): the theme switch was NOT
+        // at the screen's centre. The row used SpaceBetween with
+        // three children — CONSOLE (narrow) on the left, the
+        // toggle in the middle, the LIVE pill (wide) on the right.
+        // SpaceBetween splits the FREE space equally, so the
+        // middle item lands left of centre whenever the right
+        // item is wider than the left one — and the LIVE pill
+        // ("LIVE • 23:52:21") is much wider than "CONSOLE".
+        // 0.1.32 (user 9 Des 23:58 WIB: "tuhh jadi jelek jam
+        // nya"): the 0.1.31 fix (three equal weight-1f thirds)
+        // centred the toggle but SQUEEZED the LIVE pill into one
+        // third of the width, so its clock wrapped onto a second
+        // line ("LIVE •" / "23:57:59"). Now the header is a Box:
+        // CONSOLE pinned to the start, the toggle pinned to the
+        // exact centre, the LIVE pill pinned to the end — each
+        // takes its own natural width, so the toggle stays centred
+        // (aligned with the front camera) AND the clock stays on
+        // one line.
+        Box(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = getString(R.string.console_label),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp,
-                color = MuseColors.TextDark,
+                color = palette.text,
+                modifier = Modifier.align(Alignment.CenterStart),
             )
+            // 0.1.11 (user 9 Des 18:49 WIB): theme switch sits in
+            // the MIDDLE of the header row — not beside the live
+            // clock, not in the hero card's corner. Moon in light
+            // mode -> dark, sun in dark mode -> light.
+            IconButton(
+                onClick = onToggleTheme,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(36.dp),
+            ) {
+                Icon(
+                    if (dark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                    contentDescription = getString(
+                        if (dark) R.string.theme_switch_to_light
+                        else R.string.theme_switch_to_dark,
+                    ),
+                    tint = palette.text,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             // LIVE pill — KEMBALI ke warna awal (krem) per user
             // 4 Des 02:54 WIB ("live nya balikin ke warna awal").
             // Sempat diganti biru karena panah di screenshot dikira
             // menunjuk pill ini — ternyata yang ditunjuk panah adalah
             // status bar (hijau), yang sekarang sudah dibirukan.
+            // LIVE pill — theme-aware background (0.1.6 QC, user
+            // 4 Des 12:17 WIB): the old hardcoded cream pill kept its
+            // light background in dark mode while the text went white
+            // (palette.text), so the clock was invisible. Now the pill
+            // is cream + dark text in light mode, dark surface + light
+            // text in dark mode; the dot uses the lighter blue in
+            // dark mode so it stays visible on the dark pill.
             Row(
                 modifier = Modifier
+                    .align(Alignment.CenterEnd)
                     .clip(RoundedCornerShape(50))
-                    .background(MuseColors.GoldSoft)
+                    .background(palette.livePillBg)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -544,21 +1009,22 @@ class DashboardActivity : ComponentActivity() {
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(MuseColors.Blue),
+                        .background(palette.livePillDot),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "${getString(R.string.live_label)} • ${formatClock(now)}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MuseColors.TextDark,
+                    color = palette.text,
+                    maxLines = 1,
                 )
             }
         }
     }
 
     @Composable
-    private fun HeroCard(onRefresh: () -> Unit) {
+    private fun HeroCard() {
         // Hero card: diagonal gradient royal -> soft blue, NO bubbles
         // (user 4 Des 02:53 WIB: "royal soft aja" — varian A dari mockup
         // hero-gradient). Bubbles dihapus total (dulu lingkaran pojok
@@ -582,24 +1048,9 @@ class DashboardActivity : ComponentActivity() {
                     ),
                 ),
         ) {
-            // Refresh button. Smaller per user 4 Des 02:56 WIB
-            // (was 46dp + 24dp icon): 36dp + 18dp icon.
-            // Stays black (user 4 Des 02:01 WIB): dark border + dark icon.
-            IconButton(
-                onClick = onRefresh,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(16.dp)
-                    .size(36.dp)
-                    .border(2.dp, MuseColors.TextDark, CircleShape),
-            ) {
-                Icon(
-                    Icons.Filled.Refresh,
-                    contentDescription = getString(R.string.refresh),
-                    tint = MuseColors.TextDark,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            // 0.1.10 (user 9 Des 18:38 WIB): the theme switch moved
+            // out of this corner, to the left of the live clock in
+            // the header row above. The top-right corner is empty now.
             // Thin white divider under the subtitle (user 4 Des 03:15 WIB:
             // "dibawah king jarbi kasih garis putih tipis kaya digambar").
             // Spans the content width (20dp margins, aligned with the
@@ -686,6 +1137,7 @@ class DashboardActivity : ComponentActivity() {
 
     @Composable
     private fun SectionHeader(title: String, pill: String) {
+        val palette = LocalMusePalette.current
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -695,15 +1147,15 @@ class DashboardActivity : ComponentActivity() {
                 text = title,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = MuseColors.TextDark,
+                color = palette.text,
             )
             Box(
                 modifier = Modifier
-                    .border(1.dp, MuseColors.SurfaceMuted, RoundedCornerShape(50))
-                    .background(Color.White, RoundedCornerShape(50))
+                    .border(1.dp, palette.outline, RoundedCornerShape(50))
+                    .background(palette.card, RoundedCornerShape(50))
                     .padding(horizontal = 12.dp, vertical = 5.dp),
             ) {
-                Text(text = pill, fontSize = 12.sp, color = MuseColors.TextDark)
+                Text(text = pill, fontSize = 12.sp, color = palette.text)
             }
         }
     }
@@ -792,8 +1244,8 @@ class DashboardActivity : ComponentActivity() {
 
     @Composable
     private fun AccountCard(
+        modifier: Modifier = Modifier,
         account: Account,
-        now: Long,
         menuOpen: Boolean,
         onMenuOpen: () -> Unit,
         onMenuClose: () -> Unit,
@@ -803,28 +1255,95 @@ class DashboardActivity : ComponentActivity() {
         onToggleMute: () -> Unit,
         onDelete: () -> Unit,
         onOpen: () -> Unit,
+        onRefreshTokens: () -> Unit,
     ) {
+        val palette = LocalMusePalette.current
         Column(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
-                .shadow(2.dp, RoundedCornerShape(24.dp))
+                // 0.1.14 (user 9 Des 19:35 WIB: "scroll masih patah"):
+                // no shadow on the card — a rounded-corner shadow is
+                // re-rendered for every card on every scroll frame and
+                // costs frame time at 120 Hz. The card keeps its own
+                // background + rounded corners, so the look is the same.
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color.White)
-                .combinedClickable(
-                    onClick = onOpen,
-                    onLongClick = onMenuOpen,
-                )
+                .background(palette.card)
+                // 0.1.15 (user 9 Des 19:58 WIB): tapping the card
+                // must NOT open the session — opening is ONLY via
+                // the Open button. The 0.1.6 tap-to-open is removed
+                // entirely; long-press drag still lives on the
+                // caller's modifier, and the ⋮ menu is untouched.
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 0.dp),
         ) {
             Row(verticalAlignment = Alignment.Top) {
                 // Avatar: custom photo when set, else initials.
-                AccountAvatar(
-                    account = account,
-                    store = store,
-                    size = 56.dp,
-                    cornerRadius = 16.dp,
-                    fontSize = 20,
-                )
+                // 0.1.29 (user 9 Des 23:27-23:30 WIB: revert
+                // notification to 0.1.18): the unread badge is
+                // back on the avatar's top corner, with the 0.1.19
+                // sizing that showed "1" (sizeIn 18x18, padding
+                // 3dp, -1dp nudge). When there is no unread, the
+                // corner holds the connection status dot: GREEN
+                // when the session has connected at all (isActive
+                // = hasCookie — logged in, open OR idle; user
+                // 9 Des 23:49 WIB: idle is green too), GRAY only
+                // for a container that has NEVER connected (new
+                // container, no cookie yet).
+                Box(modifier = Modifier.size(56.dp)) {
+                    AccountAvatar(
+                        account = account,
+                        store = store,
+                        size = 56.dp,
+                        cornerRadius = 16.dp,
+                        fontSize = 20,
+                    )
+                    if (account.unread > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-4).dp)
+                                .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE53935))
+                                .padding(horizontal = 3.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (account.unread > 99) "99+" else "${account.unread}",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.offset(y = (-1).dp),
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 2.dp, y = (-2).dp)
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    // 0.1.30 (user 9 Des 23:49 WIB:
+                                    // "gunakan hijau untuk sesi yang
+                                    // sudah terhubung, gunakan abu"
+                                    // jika belum terkoneksi dengan/
+                                    // containers baru" + "jadi idle
+                                    // juga kamu ganti warna hijau"):
+                                    // GREEN when the session has
+                                    // connected at all (isActive =
+                                    // hasCookie — logged in, whether
+                                    // currently open or idle). GRAY
+                                    // only for a container that has
+                                    // NEVER connected (new container,
+                                    // no cookie yet). Idle is green
+                                    // too, not gray.
+                                    if (account.isActive) Color(0xFF22C55E)
+                                    else Color(0xFF9AA5B1),
+                                ),
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -832,27 +1351,36 @@ class DashboardActivity : ComponentActivity() {
                             text = account.name,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MuseColors.TextDark,
+                            color = palette.text,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (account.unread > 0) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(MuseColors.Gold),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "${account.unread}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MuseColors.TextDark,
-                                )
-                            }
+                        // Notification bell (0.1.6, user 4 Des 12:12 WIB):
+                        // one tap on the card, NOT hidden in the ⋮ menu.
+                        // Same `muted` flag the menu item and the session
+                        // gate use — one source of truth, no new field.
+                        // ON: filled bell in soft blue (theme primary:
+                        // #3A7CA5 light, #4A8BB5 dark). OFF: crossed bell
+                        // in gray (palette.muted).
+                        // 0.1.29: the unread badge is back on the
+                        // avatar (0.1.18) — nothing sits next to
+                        // the bell any more.
+                        IconButton(
+                            onClick = onToggleMute,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                if (account.muted) Icons.Filled.NotificationsOff
+                                else Icons.Filled.Notifications,
+                                contentDescription = getString(
+                                    if (account.muted) R.string.unmute
+                                    else R.string.mute,
+                                ),
+                                tint = if (account.muted) palette.muted
+                                else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -883,14 +1411,14 @@ class DashboardActivity : ComponentActivity() {
                                 dot = false,
                             )
                         }
-                        account.tokenPercent?.let { pct ->
-                            StatusPill(
-                                text = getString(R.string.token_short, pct),
-                                background = MuseColors.PillGreyBg,
-                                foreground = MuseColors.PillGreyText,
-                                dot = false,
-                            )
-                        }
+                        // 0.1.16: the "Token 0/100" pill is gone —
+                        // it showed the percent-encoded Free pair
+                        // (remaining 0 / total 100) as if it were
+                        // absolute counts, and when the pill row ran
+                        // out of width it collapsed into a vertical
+                        // "Token 0/100" strip on the card (user
+                        // screenshot 9 Des 20:18 WIB). The stats
+                        // rows below already carry both numbers.
                     }
                 }
                 Box {
@@ -898,13 +1426,27 @@ class DashboardActivity : ComponentActivity() {
                         Icon(
                             Icons.Filled.MoreVert,
                             contentDescription = getString(R.string.account_options),
-                            tint = MuseColors.TextDark,
+                            tint = palette.text,
                         )
                     }
                     DropdownMenu(
                         expanded = menuOpen,
                         onDismissRequest = onMenuClose,
                     ) {
+                        // 0.1.10 (user 9 Des 18:35 WIB): re-read the
+                        // remaining tokens on demand — posts the
+                        // usage request again instead of waiting for
+                        // the next session open.
+                        DropdownMenuItem(
+                            text = { Text(text = getString(R.string.refresh_tokens)) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Filled.Refresh,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = onRefreshTokens,
+                        )
                         DropdownMenuItem(
                             text = { Text(text = getString(R.string.change_photo)) },
                             onClick = onChangePhoto,
@@ -933,7 +1475,7 @@ class DashboardActivity : ComponentActivity() {
                             text = {
                                 Text(
                                     text = getString(R.string.delete),
-                                    color = MuseColors.PinkDeep,
+                                    color = palette.danger,
                                 )
                             },
                             onClick = onDelete,
@@ -946,46 +1488,97 @@ class DashboardActivity : ComponentActivity() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MuseColors.Cream)
+                    .background(palette.cardStrip)
+                    // 0.1.15: the inert clickable from 0.1.14 is gone
+                    // — the card itself no longer opens on tap, so
+                    // there is nothing to block here any more.
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = getString(R.string.opened_count, account.openCount),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MuseColors.TextDark,
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Icon(
-                            Icons.Filled.Schedule,
-                            contentDescription = null,
-                            tint = MuseColors.TextMuted,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = relativeShort(account.lastOpenedAt, now),
-                            fontSize = 13.sp,
-                            color = MuseColors.TextDark,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    // 0.1.12 (user 9 Des 19:04 WIB): the crossed-out
+                    // block ("Tokens left —", debug codes, muse.ai +
+                    // opened time) is replaced by the token line.
+                    // 0.1.18 (user 9 Des 20:46 WIB: "buat kaya gini
+                    // percis" — the reference app, and 20:46 WIB:
+                    // "1 stats + extr, sama token left, ukuran
+                    // font + bold juga samain"): exactly ONE line —
+                    // a small bar + "Extra 14% • 26B token", 12sp
+                    // SemiBold, colour follows the mode (user 9 Des
+                    // 21:03 WIB: blue in light, white in dark). No
+                    // "Free token" / "Token tambahan" labels, no
+                    // Free line (the reference app shows only the
+                    // Extra line). The bar shows the used share.
+                    // 0.1.19 (user 9 Des 21:09 WIB: "pindahkan
+                    // tulisan Token Left ke atas stats, ganti Open
+                    // Conversation dengan Token Left :"): a label
+                    // sits above the stats, in the subtitle slot the
+                    // reference app uses for "Open conversation".
+                    // 0.1.20 (user 9 Des 21:36 WIB: "ganti token
+                    // left jadi Token Stats"): the label is now
+                    // "Token Stats". 0.1.22 (user 9 Des 21:42 WIB:
+                    // "Token Stats :"): colon back, like "Token
+                    // Left :" before. 0.1.22 (user 9 Des 21:43 WIB:
+                    // "ukuran font perkecil lagi"): 12sp -> 10sp.
+                    // 0.1.23 (user 9 Des 21:45 WIB: "token stats
+                    // nya jadi Token Statistic, agar bisa diubah
+                    // kedalam berbagai bahasa"): the label is a
+                    // STRING RESOURCE (token_stats_label) now, not
+                    // hardcoded — "Token Statistic :" in English,
+                    // "Statistik Token :" in Indonesian, "令牌统计："
+                    // in Chinese, "トークン統計：" in Japanese — so
+                    // it follows the app language. Colors follow
+                    // the theme via palette.statsFill/statsTrack
+                    // (user 19:07 WIB). Sessions tab is untouched
+                    // — its container keeps muse.ai + the time.
                     Text(
-                        text = if (account.lastOpenedAt == null) {
-                            "muse.ai • ${getString(R.string.last_opened_never)}"
-                        } else {
-                            getString(
-                                R.string.opened_on,
-                                formatOpenedAt(account.lastOpenedAt),
-                            )
-                        },
-                        fontSize = 12.sp,
-                        color = MuseColors.TextMuted,
+                        text = stringResource(R.string.token_stats_label),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.extraText,
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    // 0.1.33 (user 10 Des 00:01 WIB: "dibawah token
+                    // statistik tambahin ... StatsFreetokenmingguan
+                    // Free 4% / StatsTokenAdditional Used 0% •
+                    // 1B Token Left"): the Token Statistic section
+                    // now shows TWO stats lines — the weekly FREE
+                    // token stats first ("Free 4%"), then the
+                    // ADDITIONAL token stats ("Used 0% • 1B Token
+                    // Left", the line that was already here).
+                    TokenLine(
+                        text = freeLineText(
+                            account,
+                            stringResource(R.string.token_free_short_label),
+                            stringResource(R.string.token_used_label),
+                        ),
+                        fraction = freeFraction(account),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    TokenLine(
+                        text = extraLineText(account, stringResource(R.string.token_used_label)),
+                        fraction = bonusFraction(account),
+                    )
+                    // 0.1.30 (user 9 Des 23:46 WIB: "hapus
+                    // diagnosa dicontainernya"): the diagnostic
+                    // line (L1:/L2: and the raw bal= numbers) is
+                    // REMOVED from the card — 0.1.29 loads the
+                    // stats correctly, so the debug text is no
+                    // longer needed on screen. The values are still
+                    // stored in AccountStore (tokenDebug) for
+                    // debugging, just not displayed.
                 }
+                // 0.1.13 (user 9 Des 19:17 WIB): gap so the value
+                // never touches the Open button. 0.1.19 (user 9 Des
+                // 21:03 WIB: "buat sedikit lebih jauh dengan tombol
+                // buka"): 10dp -> 16dp. 0.1.22 (user 9 Des 21:43
+                // WIB: "terlalu deket ke tombol open"): 16dp ->
+                // 24dp, plus the smaller 10sp text, so the stats
+                // sits clearly apart from Open.
+                Spacer(modifier = Modifier.width(24.dp))
+                // 0.1.11 (user 9 Des 18:46 WIB): compact Open so
+                // the token text beside it gets more room — smaller
+                // padding, shorter height, smaller label + icon.
                 Button(
                     onClick = onOpen,
                     colors = ButtonDefaults.buttonColors(
@@ -993,13 +1586,15 @@ class DashboardActivity : ComponentActivity() {
                         contentColor = Color.White,
                     ),
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(34.dp),
                 ) {
-                    Text(text = getString(R.string.open), fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(text = getString(R.string.open), fontSize = 13.sp)
+                    Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         Icons.Filled.OpenInNew,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
@@ -1014,6 +1609,71 @@ class DashboardActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * One token stats row (0.1.12, fixed 0.1.13): label + horizontal
+     * 2-color statistic bar + value. The bar's filled part is what's
+     * still available (palette.statsFill), the rest is what's used
+     * (palette.statsTrack). Colors follow light/dark mode through
+     * the palette. The outer clip rounds the bar's ends; the fill
+     * is left square inside so its edge reads as the split point.
+     * 0.1.13 (user 9 Des 19:16 WIB): labels are NOT bold, and the
+     * label + value have FIXED widths (value right-aligned) so both
+     * rows' bars start and end at the same x — neat and aligned.
+     * The parent row keeps a gap to the Open button, so even a wide
+     * value ("100%", "15B") or the "—" placeholder never touches it.
+     */
+    @Composable
+    /**
+     * The reference app's token line (0.1.18): a small bar + one
+     * inline text ("Extra 3% · 29B tokens left"). 0.1.19 (user 9
+     * Des 21:02 WIB: "tulisannya kegedean", 21:03 WIB:
+     * "perkecil stats + text"): 14sp -> 12sp, bar 56dp -> 48dp,
+     * so the whole line fits beside the Open button. Text colour
+     * follows the mode (user 21:03 WIB: blue in light, white in
+     * dark) via palette.extraText; the bar keeps statsFill.
+     */
+    private fun TokenLine(
+        text: String,
+        fraction: Float?,
+    ) {
+        val palette = LocalMusePalette.current
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    // 0.1.22 (user 9 Des 21:43 WIB: "ukuran font
+                    // perkecil lagi"): bar 48dp -> 40dp to match
+                    // the smaller text and leave more room before
+                    // the Open button.
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.statsTrack),
+            ) {
+                val f = (fraction ?: 0f).coerceIn(0f, 1f)
+                if (f > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(f)
+                            .fillMaxHeight()
+                            .background(palette.statsFill),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                // 0.1.22 (user 9 Des 21:43 WIB: "ukuran font
+                // perkecil lagi"): 12sp -> 10sp.
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.extraText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+
     @Composable
     private fun StatusPill(
         text: String,
@@ -1021,21 +1681,25 @@ class DashboardActivity : ComponentActivity() {
         foreground: Color,
         dot: Boolean,
     ) {
+        // 0.1.13 (user 9 Des 19:20 WIB): pills ditipisin — padding
+        // vertikal 4dp -> 2dp, horizontal 9dp -> 7dp, dot 7dp -> 6dp,
+        // supaya "Active Session" / "Cookies Saved" nggak kelihatan
+        // besar. Teks tetap 11sp biar kebaca.
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(background)
-                .padding(horizontal = 9.dp, vertical = 4.dp),
+                .padding(horizontal = 7.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (dot) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
                         .background(foreground),
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(4.dp))
             }
             Text(text = text, fontSize = 11.sp, color = foreground)
         }
@@ -1046,22 +1710,23 @@ class DashboardActivity : ComponentActivity() {
         current: String,
         onSelect: (String) -> Unit,
     ) {
+        val palette = LocalMusePalette.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
+                .background(palette.card)
                 .padding(14.dp),
         ) {
             Text(
                 text = getString(R.string.settings_language),
                 fontWeight = FontWeight.Bold,
-                color = MuseColors.TextDark,
+                color = palette.text,
             )
             Text(
                 text = getString(R.string.settings_language_desc),
                 fontSize = 12.sp,
-                color = MuseColors.TextMuted,
+                color = palette.muted,
             )
             Spacer(modifier = Modifier.height(10.dp))
             LocaleHelper.LANGUAGES.forEach { (code, name) ->
@@ -1077,7 +1742,7 @@ class DashboardActivity : ComponentActivity() {
                     Text(
                         text = name,
                         modifier = Modifier.weight(1f),
-                        color = MuseColors.TextDark,
+                        color = palette.text,
                     )
                     // Radio: gold ring + filled dot when selected.
                     Box(
@@ -1086,7 +1751,7 @@ class DashboardActivity : ComponentActivity() {
                             .clip(CircleShape)
                             .border(
                                 2.dp,
-                                if (selected) MuseColors.Gold else MuseColors.PillGreyBg,
+                                if (selected) MuseColors.Gold else palette.outline,
                                 CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -1112,12 +1777,13 @@ class DashboardActivity : ComponentActivity() {
         onOpen: () -> Unit,
         onClose: () -> Unit,
     ) {
+        val palette = LocalMusePalette.current
         val open = account.isOpenNow(now)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color.White)
+                .background(palette.card)
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1125,7 +1791,7 @@ class DashboardActivity : ComponentActivity() {
                 Text(
                     text = account.name,
                     fontWeight = FontWeight.Bold,
-                    color = MuseColors.TextDark,
+                    color = palette.text,
                 )
                 Text(
                     text = if (open) {
@@ -1134,25 +1800,31 @@ class DashboardActivity : ComponentActivity() {
                         getString(R.string.session_closed)
                     },
                     fontSize = 12.sp,
-                    color = if (open) MuseColors.PillBlueText else MuseColors.TextMuted,
+                    // Theme primary, not the hardcoded light blue:
+                    // #3A7CA5 on the dark card is too dim to read in
+                    // dark mode (same class of bug as the LIVE pill).
+                    color = if (open) MaterialTheme.colorScheme.primary else palette.muted,
                 )
                 Text(
                     text = formatOpenedLine(this@DashboardActivity, account.lastOpenedAt),
                     fontSize = 12.sp,
-                    color = MuseColors.TextMuted,
+                    color = palette.muted,
                 )
             }
             TextButton(onClick = onOpen) {
-                Text(text = getString(R.string.open), color = MuseColors.Blue)
+                // Theme primary, not hardcoded #3A7CA5 (too dim on the
+                // dark card in dark mode — same class as the LIVE pill).
+                Text(text = getString(R.string.open), color = MaterialTheme.colorScheme.primary)
             }
             TextButton(onClick = onClose) {
-                Text(text = getString(R.string.close_session), color = MuseColors.PinkDeep)
+                Text(text = getString(R.string.close_session), color = palette.danger)
             }
         }
     }
 
     @Composable
     private fun EmptyState(onAdd: () -> Unit) {
+        val palette = LocalMusePalette.current
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1172,13 +1844,13 @@ class DashboardActivity : ComponentActivity() {
                 text = getString(R.string.empty_title),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = MuseColors.TextDark,
+                color = palette.text,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = getString(R.string.empty_body),
                 fontSize = 14.sp,
-                color = MuseColors.TextMuted,
+                color = palette.muted,
             )
             Spacer(modifier = Modifier.height(16.dp))
             Button(
@@ -1229,7 +1901,7 @@ class DashboardActivity : ComponentActivity() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MuseColors.Cream)
+                .background(LocalMusePalette.current.background)
                 .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1391,9 +2063,15 @@ class DashboardActivity : ComponentActivity() {
         onDismiss: () -> Unit,
         onSave: (String) -> Unit,
     ) {
+        val palette = LocalMusePalette.current
         var name by remember { mutableStateOf(initial) }
         AlertDialog(
             onDismissRequest = onDismiss,
+            // Theme-aware colours (0.1.6): card surface + text from
+            // the palette, so the dialog follows light/dark.
+            containerColor = palette.card,
+            titleContentColor = palette.text,
+            textContentColor = palette.text,
             title = { Text(text = title) },
             text = {
                 OutlinedTextField(

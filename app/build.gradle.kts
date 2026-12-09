@@ -1,7 +1,27 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Permanent signing key (~/workspace/signing/museking-release.keystore).
+// Debug builds are signed with it so every APK updates the previous one
+// instead of failing with a signature mismatch: Gradle auto-generates a
+// fresh debug keystore when ~/.android/debug.keystore is missing, and this
+// VM's ~/.android was wiped by VM replacements — that is how 0.1.5 and
+// 0.1.6 ended up with different debug certificates and the 0.1.5 -> 0.1.6
+// update was refused on-device. The keystore + this properties file live
+// OUTSIDE the repo and must never be committed.
+val musekingSigningProps = Properties().apply {
+    // NB: System.getProperty("user.home") is /root under the Gradle daemon,
+    // so resolve from the project dir instead (project = workspace/muse-multi-account).
+    val propsFile = File(rootProject.projectDir.parentFile, "signing/museking-signing.properties")
+    if (!propsFile.exists()) {
+        throw GradleException("Missing MuseKing signing properties: ${propsFile.absolutePath}. The permanent keystore lives at ~/workspace/signing/museking-release.keystore — recreate the properties file from it before building.")
+    }
+    propsFile.inputStream().use { load(it) }
 }
 
 android {
@@ -11,16 +31,28 @@ android {
     // default 34.0.0, so the build never tries to download build-tools.
     buildToolsVersion = "35.0.0"
 
+    signingConfigs {
+        create("museking") {
+            storeFile = file(musekingSigningProps.getProperty("storeFile"))
+            storePassword = musekingSigningProps.getProperty("storePassword")
+            keyAlias = musekingSigningProps.getProperty("keyAlias")
+            keyPassword = musekingSigningProps.getProperty("keyPassword")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.jarbi.musemulti"
         minSdk = 28
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 36
+        versionName = "0.1.35"
     }
 
     buildTypes {
         debug {
+            // Signed with the permanent keystore above, so debug APKs
+            // always update the previously installed one.
+            signingConfig = signingConfigs.getByName("museking")
             // Keep the applicationId exactly com.jarbi.musemulti in debug
             // so the built APK matches the requested package.
         }

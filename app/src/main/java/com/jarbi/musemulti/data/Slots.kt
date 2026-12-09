@@ -74,12 +74,34 @@ object Slots {
             `package` = context.packageName
             putExtra(SessionActivityExtras.EXTRA_SLOT, slot)
         }
+
+    /**
+     * Broadcast action that asks a running session to re-run the
+     * token stats now (0.1.10, user 9 Des 18:35 WIB: "Refresh token"
+     * in the card's ⋮ menu). Same signature-permission guard as the
+     * close broadcast; a spoofed refresh would only re-read the
+     * usage numbers, but there is no reason to leave it open.
+     */
+    const val ACTION_REFRESH_TOKENS = "com.jarbi.musemulti.REFRESH_TOKENS"
+    const val PERMISSION_REFRESH_TOKENS = "com.jarbi.musemulti.permission.REFRESH_TOKENS"
+
+    /** Broadcast a token-refresh request for one slot. */
+    fun refreshIntent(context: Context, slot: Int): Intent =
+        Intent(ACTION_REFRESH_TOKENS).apply {
+            `package` = context.packageName
+            putExtra(SessionActivityExtras.EXTRA_SLOT, slot)
+        }
 }
 
 /** Intent-extra keys shared by the dashboard and the session activities. */
 object SessionActivityExtras {
     const val EXTRA_SLOT = "slot"
     const val EXTRA_ACCOUNT_NAME = "account_name"
+    /**
+     * Open the session and re-run the token stats once the page is
+     * loaded (0.1.10, "Refresh token" menu item on a closed session).
+     */
+    const val EXTRA_REFRESH_TOKENS = "refresh_tokens"
 }
 
 /** Avatar tint cycle (background / foreground pairs). */

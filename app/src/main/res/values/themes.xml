@@ -8,10 +8,12 @@
         <item name="android:navigationBarColor">@color/window_background_light</item>
     </style>
 
-    <!-- Light-only theme for the session activities. The session screen
-         is a WebView; forcing light here matches the reference app
-         (light-only theme) and keeps the WebView, its dialogs and the
-         popup menu in light mode even when the phone is in dark mode.
+    <!-- Light theme for the session activities (0.1.6: the dark
+         variant is Theme.MuseKingSessionDark below, picked in code
+         from the saved mode — SessionActivity.setTheme() before
+         super.onCreate()). The session screen is a WebView; the theme
+         only styles the window and the classic-View chrome (popup
+         menu, dialogs) — the WebView content itself is untouched.
          The 0.1.2 session screen followed the system dark theme, so
          its Compose surface background was near-black — exactly the
          black screen the user saw. -->
@@ -19,6 +21,15 @@
         <item name="android:windowBackground">@android:color/white</item>
         <item name="android:statusBarColor">@android:color/white</item>
         <item name="android:navigationBarColor">@android:color/white</item>
+    </style>
+
+    <!-- Dark theme for the session activities (0.1.6). Same dark
+         background (#0D1B26) as the dashboard's DarkBg, so the
+         session chrome matches the app in dark mode. -->
+    <style name="Theme.MuseKingSessionDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D1B26</item>
+        <item name="android:statusBarColor">#0D1B26</item>
+        <item name="android:navigationBarColor">#0D1B26</item>
     </style>
 
     <color name="window_background_light">#FDF7FF</color>

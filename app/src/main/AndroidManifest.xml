@@ -24,6 +24,11 @@
         android:name="com.jarbi.musemulti.permission.CLOSE_SESSION"
         android:protectionLevel="signature" />
 
+    <!-- 0.1.10: same guard for the refresh-tokens broadcast. -->
+    <permission
+        android:name="com.jarbi.musemulti.permission.REFRESH_TOKENS"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".MuseApp"
         android:allowBackup="false"

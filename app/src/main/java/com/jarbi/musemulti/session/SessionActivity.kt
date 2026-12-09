@@ -65,6 +65,7 @@ import com.jarbi.musemulti.data.Slots
 import com.jarbi.musemulti.i18n.LocaleHelper
 import com.jarbi.musemulti.js.JsPayloads
 import com.jarbi.musemulti.notify.Notifier
+import com.jarbi.musemulti.theme.ThemeModeStore
 import com.jarbi.musemulti.ui.DashboardActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -102,8 +103,10 @@ import kotlin.math.abs
  * the balloon as classic Views added after the WebView (the
  * reference's switch Button proves classic Views draw over a
  * WebView in this structure). No Compose is used in this activity
- * at all. The activity theme is light-only (see Theme.MuseKingSession),
- * like the reference's light-only theme.
+ * at all. The activity theme follows the saved light/dark mode
+ * (ThemeModeStore / Theme.MuseKingSessionDark, 0.1.6) — only the
+ * app chrome (loading/error overlays, balloon, popup menu, dialogs)
+ * follows the theme; the WebView content (muse.ai) is untouched.
  *
  * The session screen is a FULLSCREEN WebView — no URL bar. The only
  * chrome is a small floating balloon: drag it anywhere, tap it for
@@ -138,6 +141,18 @@ open class SessionActivity : ComponentActivity() {
         const val MUSE_URL = "https://muse.ai"
         const val MUSE_HOST = "muse.ai"
 
+        /**
+         * First-party origins the JS bridges are bound to (0.1.7).
+         * auth.muse.ai is the login host — without it the auth page
+         * cannot call the bridges and the flow falls out to the
+         * system browser. Only Muse's own hosts go here, never a
+         * third party.
+         */
+        val MUSE_ORIGINS: Set<String> = setOf(
+            "https://muse.ai",
+            "https://auth.muse.ai",
+        )
+
         /** True while any session activity is in the foreground. */
         @Volatile
         var anySessionForeground: Boolean = false
@@ -155,6 +170,12 @@ open class SessionActivity : ComponentActivity() {
         private val TEXT_MUTED = 0xFF6E7268.toInt()
         private val PINK_DEEP = 0xFFC25E7A.toInt()
         private val SURFACE_MUTED = 0xFFEFE9D8.toInt()
+        // Dark mode (0.1.6): same hex as theme/MuseColors dark values.
+        private val DARK_BG = 0xFF0D1B26.toInt()
+        private val DARK_SURFACE_HIGH = 0xFF1B3042.toInt()
+        private val DARK_TEXT = 0xFFF2EFE6.toInt()
+        private val DARK_MUTED = 0xFFA8B8C4.toInt()
+        private val LIGHT_BLUE = 0xFF4A8BB5.toInt()
         // Host chip in the balloon (0.1.5, HIGH-1): muse.ai in soft
         // blue, any other host in amber with a "⚠" prefix.
         private val HOST_OK = 0xFF8FC3E8.toInt()
@@ -206,6 +227,9 @@ open class SessionActivity : ComponentActivity() {
     private var accountName: String = ""
     private var accounts: List<Account> = emptyList()
 
+    /** Dark flag this instance was created with (0.1.6 theme). */
+    private var appliedDark: Boolean = false
+
     // Load diagnostics (shown in the balloon menu's Diagnostik dialog).
     private var currentUrl: String = MUSE_URL
     private var loadState: String = ""
@@ -222,6 +246,33 @@ open class SessionActivity : ComponentActivity() {
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var heartbeatJob: Job? = null
     private var closeReceiver: BroadcastReceiver? = null
+    private var refreshReceiver: BroadcastReceiver? = null
+
+    /**
+     * Fresh server-action id for the token stats (0.1.12), captured
+     * from the app's own fetchSubscriptionAction call (see
+     * shouldInterceptRequest) or loaded from the store (a previous
+     * capture). Null = not known yet, the stats uses the built-in
+     * default from JsPayloads.
+     */
+    private var tokenActionId: String? = null
+    /** Where tokenActionId came from: 'app', 'saved', or 'def'. */
+    private var tokenActionSrc: String = "def"
+    /** 10-minute token re-check while the session is in use (0.1.12). */
+    private var tokenCheckJob: Job? = null
+    // 0.1.12: snapshot token — one stats run per session open, not
+    // live. The dashboard shows the stored number until the next open
+    // (or an explicit Refresh token), so repeated page loads can't
+    // stack POSTs and re-trigger the same server-action error.
+    private var tokenSnapshotTaken: Boolean = false
+    // 0.1.18: a failed snapshot gets ONE retry 30 s later (see
+    // onTokenMessage) — reset on an explicit Refresh token and
+    // on a new session open (a fresh activity instance).
+    // 0.1.29 (user 9 Des 23:27-23:30 WIB: revert detection to
+    // 0.1.18): the 0.1.24 5x retry is reverted to 0.1.18's
+    // single retry.
+    private var tokenStatsRetried: Boolean = false
+    private var tokenStatsRunning: Boolean = false
 
     /** Balloon drag state (reference technique: touch slop decides tap vs drag). */
     private var dragDownRawX = 0f
@@ -253,11 +304,22 @@ open class SessionActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Theme (0.1.6): the session chrome follows the saved mode.
+        // setTheme() must run before super.onCreate() so the window
+        // and the popup menu pick it up. The WebView content itself
+        // (muse.ai) is untouched — only the app chrome follows.
+        appliedDark = ThemeModeStore.isDark(this)
+        if (appliedDark) {
+            setTheme(R.style.Theme_MuseKingSessionDark)
+        }
         super.onCreate(savedInstanceState)
         loadState = getString(R.string.diag_state_loading)
         store = AccountStore(this)
         refreshAccountState()
         Notifier.ensureChannel(this)
+        // 0.1.12: EXTRA_REFRESH_TOKENS needs no handling here — the
+        // stats runs once on every page finish, so opening the
+        // session IS the refresh.
 
         // First creation (not a config change / restore): count the open.
         if (savedInstanceState == null) {
@@ -281,6 +343,34 @@ open class SessionActivity : ComponentActivity() {
                     finish()
                 }
             }
+        }
+        // 0.1.10: "Refresh token" from the dashboard's ⋮ menu — re-run
+        // the stats in the already-open session, in place, without
+        // opening a second activity instance.
+        refreshReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.getIntExtra(SessionActivityExtras.EXTRA_SLOT, 0) == slot) {
+                    refreshTokens()
+                }
+            }
+        }
+        val refreshFilter = IntentFilter(Slots.ACTION_REFRESH_TOKENS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(
+                refreshReceiver,
+                refreshFilter,
+                Slots.PERMISSION_REFRESH_TOKENS,
+                null,
+                Context.RECEIVER_NOT_EXPORTED,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(
+                refreshReceiver,
+                refreshFilter,
+                Slots.PERMISSION_REFRESH_TOKENS,
+                null,
+            )
         }
         val filter = IntentFilter(Slots.ACTION_CLOSE_SESSION)
         // 0.1.5 (LOW-3): the close broadcast is guarded by a signature
@@ -323,8 +413,12 @@ open class SessionActivity : ComponentActivity() {
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = 0
-            progressTintList = ColorStateList.valueOf(TEAL)
-            progressBackgroundTintList = ColorStateList.valueOf(SURFACE_MUTED)
+            progressTintList = ColorStateList.valueOf(
+                if (appliedDark) LIGHT_BLUE else TEAL,
+            )
+            progressBackgroundTintList = ColorStateList.valueOf(
+                if (appliedDark) DARK_SURFACE_HIGH else SURFACE_MUTED,
+            )
             visibility = View.GONE
         }
         rootLayout.addView(
@@ -374,6 +468,12 @@ open class SessionActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // A device theme flip while the mode is SYSTEM changes the
+        // effective dark flag — recreate so the chrome follows.
+        if (ThemeModeStore.isDark(this) != appliedDark) {
+            recreate()
+            return
+        }
         // Rotation changes the screen size — re-apply the saved
         // position (stored as fractions, so it stays proportional).
         if (::rootLayout.isInitialized) {
@@ -383,6 +483,13 @@ open class SessionActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // The theme may have been toggled from the dashboard while
+        // this session sat behind it: recreate so the chrome follows
+        // (the WebView reloads; the login survives in cookies).
+        if (ThemeModeStore.isDark(this) != appliedDark) {
+            recreate()
+            return
+        }
         anySessionForeground = true
         refreshAccountState()
         heartbeatJob = lifecycleScope.launch {
@@ -391,12 +498,23 @@ open class SessionActivity : ComponentActivity() {
                 launch(Dispatchers.IO) { store.heartbeat(slot) }
             }
         }
+        // 0.1.12 (user 9 Des 18:58 WIB): while the session is in
+        // continuous use, re-check the tokens every 10 minutes.
+        // Snapshot, not live — one stats run per tick. Stops when
+        // the user leaves the session (onPause cancels it).
+        tokenCheckJob = lifecycleScope.launch {
+            while (true) {
+                delay(10 * 60 * 1000L)
+                runTokenStatsOnce()
+            }
+        }
     }
 
     override fun onPause() {
         super.onPause()
         anySessionForeground = false
         heartbeatJob?.cancel()
+        tokenCheckJob?.cancel()
         lifecycleScope.launch(Dispatchers.IO) { refreshCookieFlag() }
         // Flush cookies like the reference does when leaving a session,
         // so the login survives if the process is killed.
@@ -406,6 +524,8 @@ open class SessionActivity : ComponentActivity() {
     override fun onDestroy() {
         closeReceiver?.let { unregisterReceiver(it) }
         closeReceiver = null
+        refreshReceiver?.let { unregisterReceiver(it) }
+        refreshReceiver = null
         if (isFinishing) {
             // lifecycleScope is cancelled in onDestroy, so the write must
             // not go through it — a plain thread is fine for this tiny
@@ -434,6 +554,15 @@ open class SessionActivity : ComponentActivity() {
             withContext(Dispatchers.Main) {
                 accounts = all
                 accountName = me?.name ?: "Muse $slot"
+                // 0.1.12: a previously captured action id survives
+                // restarts — the stats uses it from the first run.
+                // 0.1.17: a stored literal "null" (written by the
+                // 0.1.16 optString bug) is not an id — ignore it
+                // instead of injecting it into the stats.
+                me?.tokenActionId?.takeIf { it.isNotBlank() && it != "null" }?.let {
+                    tokenActionId = it
+                    tokenActionSrc = "saved"
+                }
                 refreshBalloon()
             }
         }
@@ -470,22 +599,24 @@ open class SessionActivity : ComponentActivity() {
 
     // -- Classic overlay views -------------------------------------------
 
-    /** Full-screen loading state: white background, spinner + text. */
+    /** Full-screen loading state: spinner + text (theme-aware). */
     private fun buildLoadingView(): View {
         val box = FrameLayout(this).apply {
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(if (appliedDark) DARK_BG else Color.WHITE)
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val spinner = ProgressBar(this).apply {
-            indeterminateTintList = ColorStateList.valueOf(TEAL)
+            indeterminateTintList = ColorStateList.valueOf(
+                if (appliedDark) LIGHT_BLUE else TEAL,
+            )
         }
         val text = TextView(this).apply {
             setText(R.string.session_loading)
             textSize = 14f
-            setTextColor(TEXT_MUTED)
+            setTextColor(if (appliedDark) DARK_MUTED else TEXT_MUTED)
             gravity = Gravity.CENTER
         }
         col.addView(spinner, LinearLayout.LayoutParams(dp(48), dp(48)))
@@ -506,12 +637,12 @@ open class SessionActivity : ComponentActivity() {
         return box
     }
 
-    /** Full-screen load failure: what happened + Retry. */
+    /** Full-screen load failure: what happened + Retry (theme-aware). */
     private fun buildErrorView(): View {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(if (appliedDark) DARK_BG else Color.WHITE)
             setPadding(dp(24), dp(24), dp(24), dp(24))
             visibility = View.GONE
         }
@@ -523,12 +654,12 @@ open class SessionActivity : ComponentActivity() {
             setText(R.string.session_error_title)
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(TEXT_DARK)
+            setTextColor(if (appliedDark) DARK_TEXT else TEXT_DARK)
             gravity = Gravity.CENTER
         }
         errorTextView = TextView(this).apply {
             textSize = 14f
-            setTextColor(TEXT_MUTED)
+            setTextColor(if (appliedDark) DARK_MUTED else TEXT_MUTED)
             gravity = Gravity.CENTER
         }
         val retry = Button(this).apply {
@@ -537,7 +668,7 @@ open class SessionActivity : ComponentActivity() {
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable().apply {
-                setColor(TEAL)
+                setColor(if (appliedDark) LIGHT_BLUE else TEAL)
                 cornerRadius = dp(25).toFloat()
             }
             setPadding(dp(24), dp(12), dp(24), dp(12))
@@ -695,9 +826,13 @@ open class SessionActivity : ComponentActivity() {
         } catch (_: Exception) {
             null
         } ?: ""
-        val isMuse = isMuseHost(currentUrl)
-        balloonHost.text = if (isMuse) host else "⚠ $host"
-        balloonHost.setTextColor(if (isMuse) HOST_OK else HOST_WARN)
+        // 0.1.8: trusted login hosts show no warning — auth.meta.com
+        // is a normal login step, not a suspicious site (user 9 Des
+        // 18:05 WIB: the yellow warning on the login page). Anything
+        // else off-site still gets the ⚠ + warn colour.
+        val trusted = isMuseHost(currentUrl) || isLoginHost(currentUrl)
+        balloonHost.text = if (trusted) host else "⚠ $host"
+        balloonHost.setTextColor(if (trusted) HOST_OK else HOST_WARN)
     }
 
     /** Avatar photo or initials in the balloon, from current state. */
@@ -903,17 +1038,17 @@ open class SessionActivity : ComponentActivity() {
         CookieManager.getInstance().setAcceptCookie(true)
 
         // 0.1.5 (MEDIUM-1): the bridges are WebMessageListeners bound
-        // by the platform to https://muse.ai only. With the old
-        // addJavascriptInterface, scripts in ANY frame of a muse.ai
-        // page — including cross-origin iframes — could call the
-        // bridges; now the platform rejects other origins outright.
+        // by the platform to MUSE_ORIGINS only (muse.ai + auth.muse.ai).
+        // With the old addJavascriptInterface, scripts in ANY frame of
+        // a muse.ai page — including cross-origin iframes — could call
+        // the bridges; now the platform rejects other origins outright.
         // If the WebView is too old for listeners, the features
         // degrade gracefully: the JS payloads' try/catch swallows the
         // missing object. (The isMuseAi check in each handler stays as
         // defense in depth.)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(
-                wv, "MuseReplyBridge", setOf("https://muse.ai"),
+                wv, "MuseReplyBridge", MUSE_ORIGINS,
                 object : WebViewCompat.WebMessageListener {
                     override fun onPostMessage(
                         view: WebView,
@@ -927,7 +1062,7 @@ open class SessionActivity : ComponentActivity() {
                 },
             )
             WebViewCompat.addWebMessageListener(
-                wv, "MuseDownloadBridge", setOf("https://muse.ai"),
+                wv, "MuseDownloadBridge", MUSE_ORIGINS,
                 object : WebViewCompat.WebMessageListener {
                     override fun onPostMessage(
                         view: WebView,
@@ -941,7 +1076,7 @@ open class SessionActivity : ComponentActivity() {
                 },
             )
             WebViewCompat.addWebMessageListener(
-                wv, "MuseTokenBridge", setOf("https://muse.ai"),
+                wv, "MuseTokenBridge", MUSE_ORIGINS,
                 object : WebViewCompat.WebMessageListener {
                     override fun onPostMessage(
                         view: WebView,
@@ -980,7 +1115,16 @@ open class SessionActivity : ComponentActivity() {
                 runJsProbe()
                 if (isMuseAi) {
                     view.evaluateJavascript(JsPayloads.REPLY_WATCHER, null)
-                    view.evaluateJavascript(JsPayloads.TOKEN_METER, null)
+                    // 0.1.12: snapshot, not live. onPageFinished also
+                    // fires on every in-session navigation, and the old
+                    // 3 s + 8 s re-runs stacked a POST per finish — each
+                    // one re-hitting the same failing server action.
+                    // One run per open: the number is computed once,
+                    // stored, and shown as-is until the next open (or
+                    // an explicit Refresh token, which resets the flag).
+                    if (!tokenSnapshotTaken) {
+                        runTokenStatsOnce()
+                    }
                 }
             }
 
@@ -1029,6 +1173,10 @@ open class SessionActivity : ComponentActivity() {
             ): Boolean {
                 val url = request.url.toString()
                 if (isMuseHost(url)) return false
+                // 0.1.8: the login flow's Meta OAuth host stays in the
+                // WebView too (see isLoginHost). Anything else off-site
+                // still leaves it.
+                if (isLoginHost(url)) return false
                 // 0.1.5 (HIGH-1): off-site navigations leave the WebView.
                 // A fake login page must never render fullscreen here
                 // with no URL bar — it goes to the system browser
@@ -1038,12 +1186,58 @@ open class SessionActivity : ComponentActivity() {
                 // other hosts on first load, and those hosts could not
                 // be verified from the build VM (muse.ai is unreachable
                 // there). The balloon's host chip shows where it is.
-                // If login ever needs an external host AFTER first load,
-                // that host must be whitelisted explicitly — do not
-                // whitelist anything now.
                 if (!hasLoadedPage) return false
                 openInBrowser(url)
                 return true
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? {
+                // 0.1.12: watch for the app's OWN fetchSubscriptionAction
+                // call and capture its fresh Next-Action id. The
+                // built-in default goes stale whenever Muse redeploys
+                // (HTTP 409), and downloading JS bundles to rediscover
+                // it errors on slow connections — the app already knows
+                // the current id, so take it from its traffic instead.
+                // The request is never modified or blocked (null =
+                // proceed normally). The stats's own POST also passes
+                // through here, so the built-in default and the id
+                // already in use are ignored — only a NEW id triggers
+                // a re-run, so this can't loop.
+                if (request.method == "POST" && isMuseHost(request.url.toString())) {
+                    val actionId = request.requestHeaders.entries
+                        .firstOrNull { it.key.equals("Next-Action", ignoreCase = true) }
+                        ?.value
+                    if (actionId != null &&
+                        actionId.length in 32..64 &&
+                        actionId.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' } &&
+                        actionId != JsPayloads.DEFAULT_TOKEN_ACTION_ID &&
+                        actionId != tokenActionId
+                    ) {
+                        tokenActionId = actionId
+                        tokenActionSrc = "app"
+                        // This runs on the WebView's network thread,
+                        // never the UI thread — persist on a plain
+                        // thread and re-run the stats via view.post.
+                        Thread {
+                            try {
+                                store.setTokenActionId(slot, actionId)
+                            } catch (_: Exception) {
+                            }
+                        }.start()
+                        // 0.1.13: a fresh capture must not be
+                        // swallowed by the in-flight guard — the
+                        // running snapshot used a stale id, so clear
+                        // the flag and re-run with the fresh one.
+                        view.post {
+                            tokenStatsRunning = false
+                            runTokenStatsOnce()
+                        }
+                    }
+                }
+                return null
             }
         }
 
@@ -1116,6 +1310,27 @@ open class SessionActivity : ComponentActivity() {
             return false
         }
         return host == MUSE_HOST || host.endsWith(".$MUSE_HOST")
+    }
+
+    /**
+     * Login-flow hosts that are NOT muse.ai but are a legitimate part
+     * of signing in (0.1.8). Muse's login redirects muse.ai →
+     * auth.muse.ai → auth.meta.com (Meta's OAuth); auth.meta.com is
+     * Meta's real auth domain, not a third-party site. Without this
+     * the flow left the WebView for the system browser mid-login
+     * (user 9 Des 18:05 WIB) and the host chip showed a yellow
+     * warning for a normal login step. These hosts stay in the
+     * WebView for navigation and show no warning — but they are NOT
+     * Muse hosts: no JS bridges, no token stats, no cookie
+     * forwarding to them.
+     */
+    private fun isLoginHost(url: String): Boolean {
+        val host = try {
+            Uri.parse(url).host ?: return false
+        } catch (_: Exception) {
+            return false
+        }
+        return host == "auth.meta.com"
     }
 
     private fun hasSessionCookie(): Boolean {
@@ -1241,13 +1456,168 @@ open class SessionActivity : ComponentActivity() {
         }
     }
 
-    /** Token usage percent from the page (string, 0..100). */
+    /**
+     * Token usage from the page. Two formats (the JS sends JSON):
+     * - `{"used":27,"free":1250}` — usage % + free (referral) tokens left.
+     * - `"27"` — plain usage % (old payload). Either value may be null
+     *   in the JSON; a missing value leaves the stored one untouched.
+     */
+    /**
+     * Token stats report from the page (0.1.8): absolute counts,
+     * {"remaining":1000000000,"total":10000000000,"free":1250}.
+     * No percent any more — the user wants real amounts ("1B/10B",
+     * "200M"). A missing key leaves the stored value untouched.
+     */
+    /**
+     * 0.1.12: run the token stats exactly once (snapshot). A run already
+     * in flight is never stacked — overlapping POSTs to the same server
+     * action are what kept re-producing the error. The in-flight flag
+     * clears when the stats reports back, or after 20 s as a safety net
+     * so one lost report can't block Refresh forever.
+     */
+    private fun runTokenStatsOnce() {
+        val wv = webView ?: return
+        if (isFinishing || isDestroyed || !isMuseAi) return
+        if (tokenStatsRunning) return
+        tokenStatsRunning = true
+        tokenSnapshotTaken = true
+        // 0.1.12: hand the stats the best known server-action id
+        // first (captured from the app's own call, or a persisted
+        // one — else the built-in default). evaluateJavascript
+        // calls run in order, so the vars are set before the stats
+        // reads them. The id is hex; the replace is a cheap guard
+        // against a stray quote breaking the string.
+        // 0.1.17: never inject a stored literal "null" as the id.
+        val id = tokenActionId?.takeIf { it.isNotBlank() && it != "null" }
+        val inject = if (id != null) {
+            "window.__museActionId='${id.replace("'", "")}';window.__museActionSrc='$tokenActionSrc';"
+        } else {
+            "window.__museActionId=null;window.__museActionSrc='def';"
+        }
+        wv.evaluateJavascript(inject, null)
+        wv.evaluateJavascript(JsPayloads.TOKEN_STATS, null)
+        wv.postDelayed({ tokenStatsRunning = false }, 20_000L)
+    }
+
+    /**
+     * Re-runs the token stats now (0.1.10, "Refresh token"): from the
+     * dashboard broadcast while the session is open, or after page
+     * load when opened with EXTRA_REFRESH_TOKENS. No-op off muse.ai
+     * or after the activity is finishing — the stats only ever reads
+     * the logged-in muse.ai page in this WebView.
+     * 0.1.12: an explicit refresh is one fresh snapshot, never a stack
+     * of runs — reset the flag so this one run is allowed, then run once.
+     */
+    private fun refreshTokens() {
+        val wv = webView ?: return
+        if (isFinishing || isDestroyed || !isMuseAi) return
+        tokenSnapshotTaken = false
+        tokenStatsRetried = false
+        runTokenStatsOnce()
+    }
+
     private fun onTokenMessage(data: String?) {
         if (!isMuseAi) return
-        val percent = data?.toIntOrNull() ?: return
-        if (percent !in 0..100) return
+        val trimmed = data?.trim() ?: return
+        if (!trimmed.startsWith("{")) return
+        // 0.1.12: the stats posts exactly one report per run — its
+        // arrival ends this snapshot's in-flight window.
+        tokenStatsRunning = false
+        var remaining: Long? = null
+        var total: Long? = null
+        var free: Long? = null
+        var freeTotal: Long? = null
+        var freeLabel: String? = null
+        var freeUsedPercent: Int? = null
+        var actionId: String? = null
+        var actionSrc: String? = null
+        var debug: String? = null
+        var raw: String? = null
+        try {
+            val o = JSONObject(trimmed)
+            // 0.1.17 (user 9 Des 20:32 WIB: card showed "14% ·
+            // null" and a "null" diagnostic line): JSONObject
+            // .optString() returns the literal string "null" for
+            // a JSON null value — NOT the fallback. Every optional
+            // string must be guarded with isNull first, or a null
+            // in the report becomes the string "null" and gets
+            // stored (and even saved as the action id).
+            val optStr = { key: String ->
+                if (o.isNull(key)) null
+                else o.optString(key, "").takeIf { it.isNotBlank() }
+            }
+            remaining = o.optLong("remaining", -1L).takeIf { it >= 0 }
+            total = o.optLong("total", -1L).takeIf { it >= 0 }
+            free = o.optLong("free", -1L).takeIf { it >= 0 }
+            freeTotal = o.optLong("freeTotal", -1L).takeIf { it >= 0 }
+            freeLabel = optStr("freeLabel")
+            freeUsedPercent = o.optInt("freeUsedPct", -1).takeIf { it in 0..100 }
+            actionId = optStr("actionId")
+            actionSrc = optStr("actionSrc")
+            debug = optStr("debug")
+            raw = optStr("raw")
+        } catch (_: Exception) {
+            return
+        }
+        // 0.1.10: a debug-only message (no counts found) is still
+        // stored, so the dashboard can show which layer failed.
+        if (remaining == null && total == null && free == null && freeLabel == null && freeUsedPercent == null) {
+            if (debug != null) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    // 0.1.16: a failed run must not wipe the raw
+                    // values a successful run stored — the raw
+                    // ("bal=...") is the evidence for the bonus
+                    // mismatch, the L-debug is not.
+                    val current = store.load(slot)?.tokenDebug
+                    if (current?.startsWith("bal=") != true) {
+                        store.setTokenDebug(slot, debug)
+                    }
+                }
+            }
+            // 0.1.18 (user 9 Des 20:47 WIB: data only loads after
+            // opening Settings): a failed snapshot gets ONE retry
+            // 30 s later. The chat page never calls
+            // fetchSubscriptionAction itself, so the stats's only
+            // route there is bundle discovery, and on a slow
+            // connection the first attempt can time out. 0.1.29
+            // reverts the 0.1.24 5x retry to this single retry.
+            // runTokenStatsOnce no-ops if the session already
+            // closed, so the delayed call is safe.
+            if (!tokenStatsRetried) {
+                tokenStatsRetried = true
+                webView?.postDelayed({
+                    tokenSnapshotTaken = false
+                    runTokenStatsOnce()
+                }, 30_000L)
+            }
+            // 0.1.19 (user 9 Des 21:02 WIB: STILL only loads after
+            // opening Settings): a failed snapshot must not
+            // consume the snapshot — clear the flag so the NEXT
+            // in-session navigation (onPageFinished) re-runs the
+            // stats. The stats keeps trying until it succeeds;
+            // once it does, the flag stays set and it stops.
+            tokenSnapshotTaken = false
+            return
+        }
+        // Sanity: total can never be below remaining.
+        if (remaining != null && total != null && total < remaining) total = null
+        if (free != null && freeTotal != null && freeTotal < free) freeTotal = null
         lifecycleScope.launch(Dispatchers.IO) {
-            store.setTokenPercent(slot, percent)
+            store.setTokenUsage(slot, remaining, total, free, freeTotal, freeLabel, freeUsedPercent)
+            // 0.1.16 TEMPORARY: keep the raw API numbers alongside
+            // the counts so the bonus mismatch can be read off a
+            // screenshot. (setTokenUsage clears tokenDebug when
+            // counts arrive, so the raw string is stored after it,
+            // in the same coroutine.)
+            if (raw != null) store.setTokenDebug(slot, raw)
+            // 0.1.16: persist the id that actually returned a
+            // subscription (page / bundle discovery), so the next
+            // run can use it directly. Never the built-in default
+            // ('def') — saving that would overwrite a good id
+            // with the stale one.
+            if (actionId != null && actionSrc != null && actionSrc != "def") {
+                store.setTokenActionId(slot, actionId)
+            }
         }
     }
 
