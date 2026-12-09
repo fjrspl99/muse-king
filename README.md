@@ -9,11 +9,11 @@ WebView data directory, so cookies/sessions never mix between accounts.
 > Built from scratch (clean-room) as a replacement for MuseMultiAccount — not
 > a fork and not a copy of its code.
 >
-> Current version: **0.1.5**.
+> Current version: **0.1.35**.
 
 ## Download
 
-Latest APK: **[MuseKing 0.1.5](https://github.com/fjrspl99/muse-king/releases/download/v0.1.5/MuseKing-0.1.5.apk)** — or see all releases on the [Releases page](https://github.com/fjrspl99/muse-king/releases). This APK is debug-signed; allow installation from unknown sources when installing.
+Latest APK: **[MuseKing 0.1.35](https://github.com/fjrspl99/muse-king/releases/download/v0.1.35/MuseKing-0.1.35.apk)** — or see all releases on the [Releases page](https://github.com/fjrspl99/muse-king/releases). This APK is debug-signed; allow installation from unknown sources when installing.
 
 ## Screenshot
 
@@ -42,8 +42,9 @@ Latest APK: **[MuseKing 0.1.5](https://github.com/fjrspl99/muse-king/releases/do
 - **Reply-finished notifications**: when Muse finishes answering in an account
   that is not currently open, a per-account notification appears (can be muted
   per account).
-- **Token stats**: token usage percentage from the Settings → General panel
-  (best-effort; shows "—" when it cannot be read).
+- **Token stats**: two lines per account — weekly free tokens
+  ("Weekly Used » 4%") and additional tokens ("Used 0% • 1B tokens left"),
+  in 4 languages (best-effort; shows "—" when it cannot be read).
 - **Downloads**: via DownloadManager with the session cookie; `blob:`/`data:`
   files go through a JS bridge to the app and are saved to the Downloads folder.
 - **Sessions & Settings tabs**: Sessions = list of sessions with Open/Close
